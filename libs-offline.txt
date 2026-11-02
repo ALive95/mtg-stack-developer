@@ -1,0 +1,19 @@
+# Library jars for scripts/offline-build.sh (put them in ./libs-offline/, which is git-ignored).
+# Downloaded from https://repo.maven.apache.org/maven2/ ; SHA-1 as published on Maven Central.
+# Keep in sync with forge-engine/build.gradle.kts and resolver-core/build.gradle.kts.
+fb14946f0e39748a6571de0635acbe44e7885491  org.apache.commons:commons-lang3:3.18.0
+e4ba98f1d4b3c80ec46392f25e094a6a2e58fcbf  org.apache.commons:commons-math3:3.6.1
+66aa90dc099701c4d3b14bd256c328f592ccf0d6  org.apache.commons:commons-text:1.12.0
+c4a06a64e650562f30b7bf9aaec1bfed43aca12b  com.google.guava:failureaccess:1.0.2
+527175ca6d81050b53bdd4c457a6d6e017626b0e  com.google.code.gson:gson:2.11.0
+36162b3b4e9df67dae90db62a2c54616ca42c1bd  com.google.guava:guava:33.3.1-android
+c342a2ad17ec08db105146e27c7ba9c535c9bb46  org.jcommander:jcommander:1.83
+bea9b92d4ff37111f8e3d58cd8cf0714e5c83774  org.jgrapht:jgrapht-core:1.5.2
+2f97e59108979ba44e71ab1f8166722e62bc6d96  org.jheaps:jheaps:0.14
+95a3c5ff2e9fabfdde6606bdc4e37542e54b63b9  com.apptasticsoftware:rssreader:3.8.2
+1df062374546583dae5a6d94001a2e0a628e18b0  io.sentry:sentry:8.21.1
+0172931663a09a1fa515567af5fbef00897d3c04  org.slf4j:slf4j-api:2.0.16
+03c77f9379e4905a273be6d21a483778519ed679  org.tinylog:slf4j-tinylog:2.7.0
+30742acada21960d4333a4204039fbdc6a92083a  org.testng:testng:7.10.2
+17875aa7c4acfee6a9e9a83a5d1469cc0411be40  org.tinylog:tinylog-api:2.7.0
+46a5d4d50d3302460a5143e51befdb7245ccba5d  org.tinylog:tinylog-impl:2.7.0

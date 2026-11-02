@@ -93,8 +93,39 @@ sources from the submodule with Gradle (`forge-engine/build.gradle.kts`), mirror
 `pom.xml` dependency lists. No resources to copy (the modules have no `src/main/resources`).
 When moving the submodule, re-check those `pom.xml` files.
 
+## 8. Phase 1 results (2 Nov 2026)
+
+All four PoC tests pass (`PyromancerBoltCounterspellTest`, `FizzleAndDeathTriggerTest`), built
+with `scripts/offline-build.sh` (plain `javac`, JDK 21 with `--release 17`):
+
+- Forge's three engine modules compile from source in ~15 s with exactly the 15 libraries in
+  `libs-offline.txt` (+ gson for later). Nothing else from Forge is needed.
+- Lazy card database: 35,396 card names indexed from 34,134 files in ~5.2 s, total static data
+  load ~7 s (cloud VM, 2 cores). Each scenario then runs in milliseconds.
+- Pyromancer + Bolt + Counterspell: stack top first = Counterspell, Pyromancer trigger, Bolt.
+  Result: Bolt countered, Elemental token, life unchanged. 20 runs give identical stack, zones,
+  game log and event stream (card ids included).
+- Bolt vs Unsummon: Bolt fizzles; `GameEventSpellResolved.hasFizzled() == true`, game log says
+  "Lightning Bolt ability fizzles".
+- Bolt on Doomed Traveler: after `resolveStack()` + `checkStateEffects` + `addAllTriggeredAbilitiesToStack`
+  the death trigger is on the stack, then the Spirit token is created.
+
+How a spell leaves the stack, as seen in the events:
+
+| Case | Events |
+|---|---|
+| Resolves | `SpellResolved(hasFizzled=false)`, `CardChangeZone Stack→Graveyard`, `SpellRemovedFromStack` |
+| Countered on resolution (all targets illegal) | `SpellResolved(hasFizzled=true)`, `CardChangeZone Stack→Graveyard`, `SpellRemovedFromStack` |
+| Countered by a spell | `SpellRemovedFromStack`, `CardChangeZone Stack→Graveyard`, log `ZONE_CHANGE: Send countered spell to Graveyard`, **no** `SpellResolved` for it |
+
+So the plan's "countered by a spell vs. countered on resolution" distinction is available from
+the event stream without extra engine work.
+
+Mana payment is done by `PlayerControllerAi` automatically (it tapped the right lands); fine for
+now, but the scenario format should let the user say which permanents pay.
+
 ## Still to verify
 
-- That the PoC test passes (needs a machine that can download the libraries: see README).
-- Startup time with lazy card loading, and on Android.
-- Whether `PlayerControllerAi` can be paused mid-decision cleanly.
+- Startup time on Android (Phase 2).
+- Whether `PlayerControllerAi` can be paused mid-decision cleanly (Phase 4).
+- The Gradle build itself (needs Maven Central access: on a normal PC / in Android Studio).

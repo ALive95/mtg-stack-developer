@@ -10,7 +10,7 @@ is © Wizards of the Coast LLC.
 
 ## Status
 
-Phase 0–1 (engine proof of concept on the desktop JVM). Notes on Forge's API:
+Phase 0–1 (engine proof of concept on the desktop JVM). Plan: [`docs/plan.md`](docs/plan.md). Notes on Forge's API:
 [`docs/forge-api-notes.md`](docs/forge-api-notes.md).
 
 ## Layout
@@ -21,7 +21,7 @@ Phase 0–1 (engine proof of concept on the desktop JVM). Notes on Forge's API:
 | `forge-engine/` | Gradle module compiling Forge's `forge-core`, `forge-game`, `forge-ai` from the submodule |
 | `resolver-core/` | Headless resolver (Java 17, no Android dependencies) + TestNG tests |
 | `resolver-cli/` | Command line runner |
-| `scenarios/` | Golden scenarios (later) |
+| `scripts/` | `offline-build.sh`: build and test with plain `javac` |
 | `docs/` | Plan and notes on Forge's API |
 
 ## Build
@@ -31,6 +31,9 @@ git clone --recurse-submodules --shallow-submodules https://github.com/ALive95/m
 cd mtg-stack-developer
 gradle :resolver-core:test      # JDK 17+, Gradle 8.x
 ```
+
+Without network access to Maven Central, put the jars listed in `libs-offline.txt` into
+`libs-offline/` and run `scripts/offline-build.sh` (plain `javac` + TestNG, JDK 17+).
 
 ## License
 
