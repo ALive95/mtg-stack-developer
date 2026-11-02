@@ -1,6 +1,6 @@
 # Magic Stack Resolver — Implementation Plan
 
-*Version 2 — 2 November 2026. Based on the idea document of 23 October 2026, now targeting **Android**, with a **public release on Google Play** as the goal.*
+*Version 2.1 — 2 November 2026 (Phase 0–1 done, see section 11). Based on the idea document of 23 October 2026, now targeting **Android**, with a **public release on Google Play** as the goal.*
 
 ## 1. Goal (unchanged)
 
@@ -110,7 +110,7 @@ Also a `:resolver-cli` (JVM) module: `resolve scenario.json > result.json`, used
 3. **Explicit choices only.** The AI is never allowed to make a meaningful choice silently. Allowed defaults: "pass priority", "no responses", "yes to may-abilities only if scenario says so". Everything else becomes `NEEDS_INPUT`, and every answer is recorded in the scenario so runs are reproducible.
 4. **Deterministic RNG**: seed stored in the scenario and in the result.
 5. **Stable instance IDs**: scenario IDs (`pyro1`) mapped to Forge card IDs, used in every event and snapshot.
-6. **Pinned Forge version**: Forge as a git submodule at a fixed commit, built with Maven into a local repository and consumed by Gradle. Upgrades are deliberate and gated by the golden tests.
+6. **Pinned Forge version**: Forge as a git submodule at a fixed commit. **Decided 2 Nov 2026:** Gradle compiles `forge-core`, `forge-game` and `forge-ai` straight from the submodule sources (`:forge-engine` module); no Maven step, and `forge-gui` is not needed at all. Upgrades are deliberate and gated by the golden tests.
 
 ## 5. Repository layout (proposed)
 
@@ -138,24 +138,24 @@ The scenario JSON from section 7 of the idea document is kept as a starting poin
 ## 7. Phases
 
 ### Phase 0 — Setup and reconnaissance (≈ 2–3 days)
-- [ ] Choose the app name and the permanent `applicationId`; check the name is free on Google Play and does not use Wizards trademarks.
-- [ ] Create a public GitHub repository (GPL-3.0) for the app.
-- [ ] Init git repo in this folder; add Forge as a submodule at the pinned commit.
-- [ ] Build `forge-core`, `forge-game`, `forge-ai` with `mvn -pl forge-ai -am install -DskipTests` (JDK 17).
-- [ ] Run `MagicStackIllegalTargetTest` locally to confirm the headless test path works.
-- [ ] Find the minimal init: what `FModel.initialize` needs from `forge-gui` (`GuiBase` interface, preferences, `StaticData`). Write a tiny `HeadlessGui` stub if needed.
-- [ ] Read `MagicStack.resolveStack`, `PhaseHandler.mainLoopStep`, `PlayerControllerAi`, Puzzle mode loader, issue #11772.
+- [ ] Choose the app name and the permanent `applicationId`; check the name is free on Google Play and does not use Wizards trademarks. *(Deferred to before the first Play upload; code uses the placeholder package `stackresolver.*`.)*
+- [x] Create a public GitHub repository (GPL-3.0) for the app: `ALive95/mtg-stack-developer`.
+- [x] Init git repo in this folder; add Forge as a submodule at the pinned commit.
+- [x] Build `forge-core`, `forge-game`, `forge-ai`: compiled from source (Gradle module, or `scripts/offline-build.sh` with plain `javac`); Maven not needed.
+- [x] Confirm the headless test path works: our own Phase 1 tests cover it (Forge's test lives in `forge-gui-desktop`, which we don't build).
+- [x] Find the minimal init: `FModel.initialize` is not needed; `ForgeBootstrap` loads language, types, `StaticData` and AI profiles directly. No `HeadlessGui` stub.
+- [x] Read `MagicStack.resolveStack`, `PlayerControllerAi`, `PlayerControllerForTests`. *(Still to read: `PhaseHandler.mainLoopStep`, Puzzle mode loader, issue #11772.)*
 
-**Deliverable:** `docs/forge-api-notes.md` listing the actual calls and dependencies.
+**Deliverable:** `docs/forge-api-notes.md` listing the actual calls and dependencies. ✅
 
 ### Phase 1 — JVM proof of concept (≈ 1 week) — GO/NO-GO gate
-- [ ] TestNG test in `resolver-core`: A has Young Pyromancer; A casts Lightning Bolt at B; Pyromancer trigger goes on the stack automatically; B casts Counterspell on Bolt.
-- [ ] Assert stack order (Counterspell, trigger, Bolt), then resolve: Bolt countered, A gets a 1/1 red Elemental, B stays at 20, both instants in graveyards.
-- [ ] Capture the `GameEvent` stream and print it.
-- [ ] Run 20 times: identical output.
-- [ ] Add two more scenarios: a target becoming illegal (fizzle), and a trigger during resolution (e.g. a creature dying with a death trigger).
+- [x] TestNG test in `resolver-core`: A has Young Pyromancer; A casts Lightning Bolt at B; Pyromancer trigger goes on the stack automatically; B casts Counterspell on Bolt.
+- [x] Assert stack order (Counterspell, trigger, Bolt), then resolve: Bolt countered, A gets a 1/1 red Elemental, B stays at 20, both instants in graveyards.
+- [x] Capture the `GameEvent` stream and print it.
+- [x] Run 20 times: identical output.
+- [x] Add two more scenarios: a target becoming illegal (Bolt vs Unsummon), and a death trigger (Bolt on Doomed Traveler).
 
-**Go if** this works with a modest amount of glue code. **No-go fallback:** drive Forge's Puzzle mode runner, or evaluate XMage's engine.
+**Result (2 Nov 2026): GO.** All four tests pass with ~150 lines of glue. **Go if** this works with a modest amount of glue code. **No-go fallback:** drive Forge's Puzzle mode runner, or evaluate XMage's engine.
 
 ### Phase 2 — Android feasibility spike (≈ 3–5 days) — second gate
 Done early because it is the second biggest risk.
@@ -231,3 +231,14 @@ Done early because it is the second biggest risk.
 1. Pick the app name and `applicationId`; set up the public repo and Forge submodule (Phase 0).
 2. Write the Young Pyromancer TestNG test modeled on `AITest` (Phase 1).
 3. Only after it passes, run the Android spike (Phase 2).
+
+## 11. Progress log
+
+**2 Nov 2026 — Phase 0 and Phase 1 done (GO).**
+- Repo: `github.com/ALive95/mtg-stack-developer` (GPL-3.0), local checkout in `C:\dev\stack app`. Forge submodule pinned at `07d4f918`.
+- Engine needs only `forge-core` + `forge-game` + `forge-ai` and 15 small libraries; no `forge-gui`. Good news for APK size.
+- Lazy card DB load ~5 s (35k cards) on a 2-core VM; each scenario runs in milliseconds.
+- Phase 1 tests pass: Pyromancer/Bolt/Counterspell (stack order, result, 20 identical runs), fizzle (Unsummon), death trigger (Doomed Traveler). The event stream distinguishes "countered by a spell" from "fizzled".
+- Build environment: Claude's cloud workspace cannot reach Maven Central/Google Maven/Gradle, so it builds with `scripts/offline-build.sh` and jars from `libs-offline/` (downloaded once, SHA-1 checked). The Gradle build is untested until it runs on a normal PC / Android Studio.
+- Open decisions: app name + `applicationId` (deferred); `ScriptedController` base (start from `PlayerControllerAi`, override every meaningful choice; `PlayerControllerForTests` as reference).
+- Next: Phase 2 Android spike (needs Android Studio on the PC), or Phase 3 scenario format + CLI, which can continue in the cloud.
