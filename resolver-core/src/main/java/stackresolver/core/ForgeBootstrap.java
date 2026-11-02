@@ -1,0 +1,103 @@
+package stackresolver.core;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+import forge.CardStorageReader;
+import forge.ImageKeys;
+import forge.StaticData;
+import forge.ai.AiProfileUtil;
+import forge.ai.simulation.AiCardLists;
+import forge.card.CardType;
+import forge.game.card.CardUtil;
+import forge.util.FileSection;
+import forge.util.FileUtil;
+import forge.util.Lang;
+import forge.util.Localizer;
+
+/**
+ * Loads Forge's static data (card scripts, editions, tokens, type lists, AI profiles) without
+ * any of Forge's GUI code. This replaces {@code FModel.initialize}, which lives in forge-gui and
+ * also sets up preferences, themes, quest data and deck generation that the resolver never uses.
+ * <p>
+ * Everything is read from Forge's {@code res} folder ({@code forge/forge-gui/res} in the
+ * submodule, or the unpacked app assets on Android).
+ */
+public final class ForgeBootstrap {
+
+    private static volatile boolean initialized;
+
+    private ForgeBootstrap() {
+    }
+
+    /** Uses the {@code forge.res} system property as the resource folder. */
+    public static synchronized void initializeFromSystemProperty(final boolean loadCardsLazily) {
+        final String res = System.getProperty("forge.res");
+        if (res == null) {
+            throw new IllegalStateException("System property forge.res is not set (path to forge/forge-gui/res)");
+        }
+        initialize(new File(res), loadCardsLazily);
+    }
+
+    public static synchronized void initialize(final File resDir, final boolean loadCardsLazily) {
+        if (initialized) {
+            return;
+        }
+        if (!new File(resDir, "cardsfolder").exists()) {
+            throw new IllegalArgumentException("Not a Forge res folder: " + resDir);
+        }
+        final String res = resDir.getAbsolutePath() + File.separator;
+
+        // Language: the engine formats some log and prompt strings through these.
+        Lang.createInstance("en-US");
+        Localizer.getInstance().initialize("en-US", res + "languages" + File.separator);
+
+        // Image cache folders are never used (no images in the engine), but some card code asks
+        // ImageKeys about them, so they must not be null.
+        final String cache = tempDir("forge-cache");
+        ImageKeys.initializeDirs(cache, Collections.emptyMap(), cache, cache, cache, cache, cache, cache, cache);
+
+        // Card types and non-stacking keywords, as FModel.loadDynamicGamedata does.
+        if (!CardType.Constant.LOADED.isSet()) {
+            final Map<String, List<String>> sections =
+                    FileSection.parseSections(FileUtil.readFile(res + "lists" + File.separator + "TypeLists.txt"));
+            for (final Map.Entry<String, List<String>> e : sections.entrySet()) {
+                CardType.Helper.parseTypes(e.getKey(), e.getValue());
+            }
+            CardType.Constant.LOADED.set();
+        }
+        for (final String s : FileUtil.readFile(res + "lists" + File.separator + "NonStackingKWList.txt")) {
+            if (s.length() > 1) {
+                CardUtil.NON_STACKING_LIST.add(s);
+            }
+        }
+
+        // Card and token databases. The StaticData constructor registers itself as StaticData.instance().
+        final CardStorageReader cardReader = new CardStorageReader(res + "cardsfolder", null, loadCardsLazily);
+        final CardStorageReader tokenReader = new CardStorageReader(res + "tokenscripts", null, false);
+        new StaticData(cardReader, tokenReader, null, null,
+                res + "editions", tempDir("forge-custom-editions"), res + "blockdata", "",
+                "Latest Art All Editions", true, false, false, false);
+
+        // AI profiles and card role lists: used by PlayerControllerAi for the decisions we leave to it.
+        AiProfileUtil.loadAllProfiles(res + "ai");
+        final String lists = res + "lists" + File.separator;
+        AiCardLists.configure(
+                () -> FileUtil.readFile(lists + "ai-card-roles.txt"),
+                () -> FileUtil.readFile(lists + "commander-bracket-combos.txt"),
+                () -> FileUtil.readFile(lists + "ai-commander-combos.txt"));
+
+        initialized = true;
+    }
+
+    private static String tempDir(final String prefix) {
+        try {
+            return Files.createTempDirectory(prefix).toFile().getAbsolutePath() + File.separator;
+        } catch (final java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

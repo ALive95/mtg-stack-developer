@@ -1,0 +1,37 @@
+# Stack Resolver (working title)
+
+An Android app that builds a Magic: The Gathering stack from a small scenario (battlefield,
+casts, activations, targets) and resolves it step by step with the
+[Forge](https://github.com/Card-Forge/forge) rules engine. Rulings come from the engine, never
+from hand-written rules.
+
+Unofficial fan content, not approved or endorsed by Wizards of the Coast. Magic: The Gathering
+is © Wizards of the Coast LLC.
+
+## Status
+
+Phase 0–1 (engine proof of concept on the desktop JVM). Notes on Forge's API:
+[`docs/forge-api-notes.md`](docs/forge-api-notes.md).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `forge/` | Forge, git submodule pinned to a fixed commit |
+| `forge-engine/` | Gradle module compiling Forge's `forge-core`, `forge-game`, `forge-ai` from the submodule |
+| `resolver-core/` | Headless resolver (Java 17, no Android dependencies) + TestNG tests |
+| `resolver-cli/` | Command line runner |
+| `scenarios/` | Golden scenarios (later) |
+| `docs/` | Plan and notes on Forge's API |
+
+## Build
+
+```
+git clone --recurse-submodules --shallow-submodules https://github.com/ALive95/mtg-stack-developer.git
+cd mtg-stack-developer
+gradle :resolver-core:test      # JDK 17+, Gradle 8.x
+```
+
+## License
+
+GPL-3.0, like Forge. See [LICENSE](LICENSE).
