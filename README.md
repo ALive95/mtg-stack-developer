@@ -21,6 +21,7 @@ Phase 0–1 (engine proof of concept on the desktop JVM). Plan: [`docs/plan.md`]
 | `forge-engine/` | Gradle module compiling Forge's `forge-core`, `forge-game`, `forge-ai` from the submodule |
 | `resolver-core/` | Headless resolver (Java 17, no Android dependencies) + TestNG tests |
 | `resolver-cli/` | Command line runner |
+| `android/app/` | Android app (Phase 2: engine spike, see [`docs/android-spike.md`](docs/android-spike.md)) |
 | `scripts/` | `offline-build.sh`: build and test with plain `javac` |
 | `docs/` | Plan and notes on Forge's API |
 
@@ -29,8 +30,11 @@ Phase 0–1 (engine proof of concept on the desktop JVM). Plan: [`docs/plan.md`]
 ```
 git clone --recurse-submodules --shallow-submodules https://github.com/ALive95/mtg-stack-developer.git
 cd mtg-stack-developer
-gradle :resolver-core:test      # JDK 17+, Gradle 8.x
+./gradlew :resolver-core:test    # JDK 17+
 ```
+
+Android: open the folder in Android Studio and run the `app` configuration
+(see [`docs/android-spike.md`](docs/android-spike.md)).
 
 Without network access to Maven Central, put the jars listed in `libs-offline.txt` into
 `libs-offline/` and run `scripts/offline-build.sh` (plain `javac` + TestNG, JDK 17+).

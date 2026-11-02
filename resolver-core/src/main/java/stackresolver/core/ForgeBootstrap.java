@@ -43,9 +43,22 @@ public final class ForgeBootstrap {
     }
 
     public static synchronized void initialize(final File resDir, final boolean loadCardsLazily) {
+        initialize(resDir, loadCardsLazily, null);
+    }
+
+    public static boolean isInitialized() {
+        return initialized;
+    }
+
+    /**
+     * @param workDir a writable folder for Forge's (unused) cache folders; {@code null} uses the
+     *                system temp folder. On Android pass {@code context.getCacheDir()}.
+     */
+    public static synchronized void initialize(final File resDir, final boolean loadCardsLazily, final File workDir) {
         if (initialized) {
             return;
         }
+        ForgeBootstrap.workDir = workDir;
         if (!new File(resDir, "cardsfolder").exists()) {
             throw new IllegalArgumentException("Not a Forge res folder: " + resDir);
         }
@@ -93,8 +106,17 @@ public final class ForgeBootstrap {
         initialized = true;
     }
 
+    private static File workDir;
+
     private static String tempDir(final String prefix) {
         try {
+            if (workDir != null) {
+                final File d = new File(workDir, prefix);
+                if (!d.isDirectory() && !d.mkdirs()) {
+                    throw new java.io.IOException("cannot create " + d);
+                }
+                return d.getAbsolutePath() + File.separator;
+            }
             return Files.createTempDirectory(prefix).toFile().getAbsolutePath() + File.separator;
         } catch (final java.io.IOException e) {
             throw new IllegalStateException(e);

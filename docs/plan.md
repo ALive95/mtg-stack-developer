@@ -242,3 +242,10 @@ Done early because it is the second biggest risk.
 - Build environment: Claude's cloud workspace cannot reach Maven Central/Google Maven/Gradle, so it builds with `scripts/offline-build.sh` and jars from `libs-offline/` (downloaded once, SHA-1 checked). The Gradle build is untested until it runs on a normal PC / Android Studio.
 - Open decisions: app name + `applicationId` (deferred); `ScriptedController` base (start from `PlayerControllerAi`, override every meaningful choice; `PlayerControllerForTests` as reference).
 - Next: Phase 2 Android spike (needs Android Studio on the PC), or Phase 3 scenario format + CLI, which can continue in the cloud.
+
+**2 Nov 2026 (evening) — Phase 2 code written, not yet built.**
+- `android/app`: one-screen Compose app that unpacks the trimmed Forge resources (~23 MB asset) and runs the three Phase 1 scenarios, reporting APK size, load time, run times, heap, determinism; "Copy report" button.
+- Scenario code moved to `resolver-core` (`poc/PocScenarios`), shared by tests, CLI and app.
+- JVM check with the same trimmed resources: lazy load 3.0 s / 111 MB, eager 5.4 s / 318 MB, all scenarios pass.
+- Versions: Gradle 8.14.3 (wrapper), AGP 8.12.0, Kotlin 2.2.10, Compose BOM 2025.08.00, compileSdk/targetSdk 36, minSdk 26.
+- Next: first build in Android Studio on the emulator (`docs/android-spike.md`).

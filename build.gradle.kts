@@ -1,10 +1,14 @@
-// Shared settings for all JVM modules. Forge targets Java 17 bytecode, which is also what
-// Android's D8 desugaring handles, so everything here compiles with --release 17.
+plugins {
+    id("com.android.application") version "8.12.0" apply false
+    id("org.jetbrains.kotlin.android") version "2.2.10" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.2.10" apply false
+}
+
+// Plain JVM modules (forge-engine, resolver-core, resolver-cli): Java 17 bytecode, which is what
+// Forge targets and what Android's D8 accepts. No toolchain is pinned, so any JDK 17+ works
+// (Android Studio's bundled JDK included).
 subprojects {
     plugins.withType<JavaPlugin> {
-        extensions.configure<JavaPluginExtension> {
-            toolchain { languageVersion.set(JavaLanguageVersion.of(17)) }
-        }
         tasks.withType<JavaCompile>().configureEach {
             options.encoding = "UTF-8"
             options.release.set(17)

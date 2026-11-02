@@ -7,3 +7,7 @@ local.properties
 .vscode/
 .DS_Store
 /libs-offline/
+.kotlin/
+captures/
+*.apk
+*.aab
