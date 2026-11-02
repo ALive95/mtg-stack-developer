@@ -21,6 +21,10 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Phase 2 only: sign release builds with the local debug key so they install on the
+            // emulator for speed measurements (debuggable builds run much slower). The real
+            // upload key and Play App Signing come in Phase 7.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

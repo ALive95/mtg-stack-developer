@@ -60,3 +60,20 @@ one thread, to build its name index. Fix: `forge-engine/overlay` patch + build-t
 `cardsfolder.idx` (see `forge-engine/OVERLAY.md`). On the JVM the index step went from ~2–3 s to
 ~0.13 s; the remaining startup is mostly editions (~1 s on the JVM). The app now reports the
 startup breakdown.
+
+**Run 2 (3 Nov 2026, same emulator, debug build, with the prebuilt card name index)**
+
+| Step | JVM (cloud VM) | Emulator | Ratio |
+|---|---|---|---|
+| Language + types | 136 ms | 1,497 ms | 11× |
+| Card index (read prebuilt list) | 128 ms | 20,028 ms | 156× |
+| Editions + tokens (StaticData) | 974 ms | 69,060 ms | 71× |
+| AI profiles | 15 ms | 259 ms | 17× |
+| **Total card database load** | 1.26 s | **90.8 s** | 72× |
+| Pyromancer scenario, warm | 50 ms | 2,228 ms | 44× |
+
+APK 46 MB (was 30 MB), unpack 13.5 s, heap 51 MB of 576 MB, all scenarios pass, 20 runs identical.
+
+The emulator/JVM ratio is far larger for the string-heavy startup steps than for the rest, which
+points at the debuggable build (ART runs debuggable apps with most optimizations off). Next: the
+same measurement with a release build (`release` variant, signed with the debug key for local use).
