@@ -97,12 +97,38 @@ val zipTokenScripts by tasks.registering(Zip::class) {
     isPreserveFileTimestamps = false
 }
 
+// Build-time card name index for the zip above (see forge-engine/OVERLAY.md): the app's card database
+// then starts by reading this list instead of parsing every script.
+val indexTool by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+    }
+}
+dependencies { indexTool(project(":resolver-core")) }
+
+val cardNameIndex by tasks.registering(JavaExec::class) {
+    val zip = zipCardScripts.flatMap { it.archiveFile }
+    val out = layout.buildDirectory.file("tmp/forgeZips/index/cardsfolder.idx")
+    inputs.file(zip)
+    outputs.file(out)
+    classpath(indexTool)
+    mainClass.set("stackresolver.core.tools.CardNameIndexTool")
+    maxHeapSize = "2g"
+    argumentProviders.add(CommandLineArgumentProvider {
+        listOf(forgeRes.absolutePath, zip.get().asFile.absolutePath, out.get().asFile.absolutePath)
+    })
+}
+
 val forgeResAsset by tasks.registering(Zip::class) {
     archiveFileName.set("forge-res.zip")
     destinationDirectory.set(layout.buildDirectory.dir("generated/forgeAssets"))
     isReproducibleFileOrder = true
     isPreserveFileTimestamps = false
-    into("cardsfolder") { from(zipCardScripts) }
+    into("cardsfolder") { from(zipCardScripts); from(cardNameIndex) }
     into("tokenscripts") { from(zipTokenScripts) }
     into("editions") { from(forgeRes.resolve("editions")) }
     into("blockdata") { from(forgeRes.resolve("blockdata")) }

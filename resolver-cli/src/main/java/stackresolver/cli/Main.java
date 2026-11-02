@@ -33,6 +33,7 @@ public final class Main {
         long t0 = System.nanoTime();
         ForgeBootstrap.initialize(new File(res), lazy);
         System.out.printf("Forge data loaded (%s) in %d ms%n", lazy ? "lazy" : "eager", ms(t0));
+        ForgeBootstrap.TIMINGS.forEach(s -> System.out.println("  " + s));
 
         boolean allPassed = true;
         for (final String name : PocScenarios.names()) {

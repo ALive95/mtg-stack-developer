@@ -1,22 +1,29 @@
 // Compiles Forge's engine modules from the pinned submodule. The dependency list mirrors
 // forge-core/pom.xml, forge-game/pom.xml and forge-ai/pom.xml at the pinned commit:
 // re-check it whenever the submodule is moved.
+//
+// Files in overlay/java replace Forge's file with the same package path (our small patches,
+// see OVERLAY.md). overlay/upstream.sha256 records the hash of each original we patched; the
+// build stops if Forge's original changed, so an upgrade can't silently drop or break a patch.
+import java.security.MessageDigest
+
 plugins {
     `java-library`
 }
 
 val forgeDir = rootProject.file("forge")
+val overlayDir = file("overlay/java")
+val forgeSourceRoots = listOf("forge-core", "forge-game", "forge-ai").map { forgeDir.resolve("$it/src/main/java") }
+
+// Package paths (e.g. "forge/CardStorageReader.java") that the overlay replaces.
+val overlaid: Set<String> = overlayDir.walkTopDown().filter { it.isFile && it.name.endsWith(".java") }
+    .map { it.relativeTo(overlayDir).invariantSeparatorsPath }.toSet()
 
 sourceSets {
     main {
         java {
-            setSrcDirs(
-                listOf(
-                    forgeDir.resolve("forge-core/src/main/java"),
-                    forgeDir.resolve("forge-game/src/main/java"),
-                    forgeDir.resolve("forge-ai/src/main/java"),
-                )
-            )
+            setSrcDirs(forgeSourceRoots + overlayDir)
+            exclude { el -> !el.isDirectory && el.relativePath.pathString in overlaid && !el.file.startsWith(overlayDir) }
         }
         resources { setSrcDirs(emptyList<File>()) }
     }
@@ -24,6 +31,22 @@ sourceSets {
         java { setSrcDirs(emptyList<File>()) }
     }
 }
+
+val checkOverlayUpstream by tasks.registering {
+    val shaFile = file("overlay/upstream.sha256")
+    inputs.file(shaFile)
+    doLast {
+        shaFile.readLines().filter { it.isNotBlank() }.forEach { line ->
+            val (expected, path) = line.trim().split(Regex("\\s+"), limit = 2)
+            val actual = MessageDigest.getInstance("SHA-256").digest(forgeDir.resolve(path).readBytes())
+                .joinToString("") { "%02x".format(it) }
+            check(actual == expected) {
+                "Forge's $path changed since the overlay was made: re-apply the patch (forge-engine/OVERLAY.md)"
+            }
+        }
+    }
+}
+tasks.named("compileJava") { dependsOn(checkOverlayUpstream) }
 
 dependencies {
     // forge-core

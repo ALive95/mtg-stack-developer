@@ -42,3 +42,21 @@ deliberately).
   exists; API 26–28 later, with core library desugaring enabled).
 - Duplicate `META-INF` files from the libraries at packaging time (excluded in `build.gradle.kts`;
   more may show up).
+
+## Results
+
+**Run 1 (2 Nov 2026, emulator Pixel 3a, Android 14 / API 34, x86_64, debug build)**
+
+| Measured | Result | Target |
+|---|---|---|
+| APK size | 30 MB | < 150 MB ✅ |
+| Unpack resources (first launch) | 11.4 s, 706 files, 20 MB | one-off |
+| Card database load (lazy) | **238.8 s** | < 5 s ❌ |
+| Heap used | 56 MB of 576 MB | ✅ |
+| Scenarios | all pass, 20 runs identical; warm 0.5–1.8 s | < 1 s (borderline on emulator) |
+
+Cause of the slow load: Forge's "lazy" mode still parses every card script once at startup, on
+one thread, to build its name index. Fix: `forge-engine/overlay` patch + build-time
+`cardsfolder.idx` (see `forge-engine/OVERLAY.md`). On the JVM the index step went from ~2–3 s to
+~0.13 s; the remaining startup is mostly editions (~1 s on the JVM). The app now reports the
+startup breakdown.

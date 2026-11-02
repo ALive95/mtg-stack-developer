@@ -12,13 +12,21 @@ LIBS=$(ls libs-offline/*.jar | tr '\n' ':')
 FORGE_RES="$PWD/forge/forge-gui/res"
 mkdir -p "$OUT"
 
-# 1. Forge engine (only when the submodule commit changed or nothing is built yet)
-FORGE_REV=$(git -C forge rev-parse HEAD)
+# 1. Forge engine (only when the submodule commit or our overlay changed, or nothing is built yet).
+#    Files in forge-engine/overlay/java replace Forge's file with the same path (see forge-engine/OVERLAY.md).
+OVERLAY=forge-engine/overlay/java
+while read -r sha path; do
+  echo "$sha  forge/$path" | sha256sum -c --quiet - \
+    || { echo "Forge's $path changed since the overlay was made: re-apply the patch (forge-engine/OVERLAY.md)"; exit 1; }
+done < forge-engine/overlay/upstream.sha256
+FORGE_REV="$(git -C forge rev-parse HEAD)-$(find "$OVERLAY" -name '*.java' -exec sha256sum {} + | sha256sum | cut -c1-12)"
 if [ ! -f "$OUT/forge-engine.rev" ] || [ "$(cat "$OUT/forge-engine.rev")" != "$FORGE_REV" ]; then
-  echo "== compiling Forge engine @ ${FORGE_REV:0:8}"
+  echo "== compiling Forge engine @ ${FORGE_REV:0:8} (+ overlay)"
   rm -rf "$OUT/forge-engine"; mkdir -p "$OUT/forge-engine"
-  find forge/forge-core/src/main/java forge/forge-game/src/main/java forge/forge-ai/src/main/java \
-       -name '*.java' > "$OUT/forge-sources.txt"
+  OVERLAID=$(cd "$OVERLAY" && find . -name '*.java' | sed 's|^\./||')
+  { find forge/forge-core/src/main/java forge/forge-game/src/main/java forge/forge-ai/src/main/java -name '*.java' \
+      | grep -v -F -f <(echo "$OVERLAID" | sed 's|^|/src/main/java/|'); find "$OVERLAY" -name '*.java'; } \
+    > "$OUT/forge-sources.txt"
   javac --release 17 -encoding UTF-8 -nowarn -Xlint:none -XDsuppressNotes -J-Xmx3g \
         -proc:none -cp "$LIBS" -d "$OUT/forge-engine" @"$OUT/forge-sources.txt" 2>&1 | grep -v '^Note:' || true
   test -f "$OUT/forge-engine/forge/game/Game.class"

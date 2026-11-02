@@ -81,6 +81,9 @@ class SpikeRunner(private val context: Context, private val report: (Line) -> Un
         ForgeBootstrap.initialize(resDir, lazy, context.cacheDir)
         val t = ms(t0)
         report(Line("Load card database (${if (lazy) "lazy" else "eager"})", "$t ms", t < 5000))
+        val hasIndex = File(resDir, "cardsfolder/cardsfolder.idx").isFile
+        report(Line("  prebuilt card name index", if (hasIndex) "present" else "MISSING", hasIndex))
+        ForgeBootstrap.TIMINGS.forEach { report(Line("  ${it.substringBefore(": ")}", it.substringAfter(": "))) }
         report(heap())
     }
 

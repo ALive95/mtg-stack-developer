@@ -64,16 +64,60 @@ public final class ForgeBootstrap {
         }
         final String res = resDir.getAbsolutePath() + File.separator;
 
-        // Language: the engine formats some log and prompt strings through these.
-        Lang.createInstance("en-US");
-        Localizer.getInstance().initialize("en-US", res + "languages" + File.separator);
+        long t = System.nanoTime();
+        loadLanguageAndTypes(resDir);
 
         // Image cache folders are never used (no images in the engine), but some card code asks
         // ImageKeys about them, so they must not be null.
         final String cache = tempDir("forge-cache");
         ImageKeys.initializeDirs(cache, Collections.emptyMap(), cache, cache, cache, cache, cache, cache, cache);
+        t = lap("language + types", t);
 
-        // Card types and non-stacking keywords, as FModel.loadDynamicGamedata does.
+        // Card and token databases. The StaticData constructor registers itself as StaticData.instance().
+        final CardStorageReader cardReader = new CardStorageReader(res + "cardsfolder", null, loadCardsLazily);
+        t = lap("card index", t);
+        final CardStorageReader tokenReader = new CardStorageReader(res + "tokenscripts", null, false);
+        new StaticData(cardReader, tokenReader, null, null,
+                res + "editions", tempDir("forge-custom-editions"), res + "blockdata", "",
+                "Latest Art All Editions", true, false, false, false);
+        t = lap("editions + tokens (StaticData)", t);
+
+        // AI profiles and card role lists: used by PlayerControllerAi for the decisions we leave to it.
+        AiProfileUtil.loadAllProfiles(res + "ai");
+        final String lists = res + "lists" + File.separator;
+        AiCardLists.configure(
+                () -> FileUtil.readFile(lists + "ai-card-roles.txt"),
+                () -> FileUtil.readFile(lists + "commander-bracket-combos.txt"),
+                () -> FileUtil.readFile(lists + "ai-commander-combos.txt"));
+        lap("AI profiles", t);
+
+        initialized = true;
+    }
+
+    /** Startup stages with their durations, in order (for the Phase 2 measurements). */
+    public static final java.util.List<String> TIMINGS = new java.util.ArrayList<>();
+
+    private static long lap(final String what, final long since) {
+        final long now = System.nanoTime();
+        TIMINGS.add(what + ": " + (now - since) / 1_000_000 + " ms");
+        return now;
+    }
+
+    private static boolean languageAndTypesLoaded;
+
+    /**
+     * Language strings, card types and non-stacking keywords (as {@code FModel.loadDynamicGamedata}
+     * does). Needed before any card script is parsed; also used by {@code CardNameIndexTool}.
+     */
+    public static synchronized void loadLanguageAndTypes(final File resDir) {
+        if (languageAndTypesLoaded) {
+            return;
+        }
+        final String res = resDir.getAbsolutePath() + File.separator;
+        // Language: the engine formats some log and prompt strings through these.
+        Lang.createInstance("en-US");
+        Localizer.getInstance().initialize("en-US", res + "languages" + File.separator);
+
         if (!CardType.Constant.LOADED.isSet()) {
             final Map<String, List<String>> sections =
                     FileSection.parseSections(FileUtil.readFile(res + "lists" + File.separator + "TypeLists.txt"));
@@ -87,23 +131,7 @@ public final class ForgeBootstrap {
                 CardUtil.NON_STACKING_LIST.add(s);
             }
         }
-
-        // Card and token databases. The StaticData constructor registers itself as StaticData.instance().
-        final CardStorageReader cardReader = new CardStorageReader(res + "cardsfolder", null, loadCardsLazily);
-        final CardStorageReader tokenReader = new CardStorageReader(res + "tokenscripts", null, false);
-        new StaticData(cardReader, tokenReader, null, null,
-                res + "editions", tempDir("forge-custom-editions"), res + "blockdata", "",
-                "Latest Art All Editions", true, false, false, false);
-
-        // AI profiles and card role lists: used by PlayerControllerAi for the decisions we leave to it.
-        AiProfileUtil.loadAllProfiles(res + "ai");
-        final String lists = res + "lists" + File.separator;
-        AiCardLists.configure(
-                () -> FileUtil.readFile(lists + "ai-card-roles.txt"),
-                () -> FileUtil.readFile(lists + "commander-bracket-combos.txt"),
-                () -> FileUtil.readFile(lists + "ai-commander-combos.txt"));
-
-        initialized = true;
+        languageAndTypesLoaded = true;
     }
 
     private static File workDir;
