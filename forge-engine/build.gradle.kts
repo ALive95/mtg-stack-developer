@@ -38,7 +38,9 @@ val checkOverlayUpstream by tasks.registering {
     doLast {
         shaFile.readLines().filter { it.isNotBlank() }.forEach { line ->
             val (expected, path) = line.trim().split(Regex("\\s+"), limit = 2)
-            val actual = MessageDigest.getInstance("SHA-256").digest(forgeDir.resolve(path).readBytes())
+            // Line endings are ignored: Git on Windows checks files out with CRLF.
+            val bytes = forgeDir.resolve(path).readBytes().filter { it != '\r'.code.toByte() }.toByteArray()
+            val actual = MessageDigest.getInstance("SHA-256").digest(bytes)
                 .joinToString("") { "%02x".format(it) }
             check(actual == expected) {
                 "Forge's $path changed since the overlay was made: re-apply the patch (forge-engine/OVERLAY.md)"

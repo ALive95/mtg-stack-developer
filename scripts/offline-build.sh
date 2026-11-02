@@ -16,7 +16,8 @@ mkdir -p "$OUT"
 #    Files in forge-engine/overlay/java replace Forge's file with the same path (see forge-engine/OVERLAY.md).
 OVERLAY=forge-engine/overlay/java
 while read -r sha path; do
-  echo "$sha  forge/$path" | sha256sum -c --quiet - \
+  # line endings are ignored: Git on Windows checks files out with CRLF
+  [ "$(tr -d '\r' < "forge/$path" | sha256sum | cut -d' ' -f1)" = "$sha" ] \
     || { echo "Forge's $path changed since the overlay was made: re-apply the patch (forge-engine/OVERLAY.md)"; exit 1; }
 done < forge-engine/overlay/upstream.sha256
 FORGE_REV="$(git -C forge rev-parse HEAD)-$(find "$OVERLAY" -name '*.java' -exec sha256sum {} + | sha256sum | cut -c1-12)"

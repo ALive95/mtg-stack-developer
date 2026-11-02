@@ -13,7 +13,8 @@ submodule to a newer Forge commit).
 1. See what Forge changed: `git -C forge diff <old commit> <new commit> -- <path>`.
 2. Copy the new original over the overlay file and re-apply our change (each patch is marked
    `[stack-resolver patch]` in the code), or drop the overlay if Forge merged it upstream.
-3. Put the new original's hash in `overlay/upstream.sha256` (`sha256sum forge/<path>`).
+3. Put the new original's hash in `overlay/upstream.sha256`: `tr -d '\r' < forge/<path> | sha256sum`
+   (line endings are ignored, because Git on Windows checks files out with CRLF).
 4. Run the tests.
 
 ## Current patches
