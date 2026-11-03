@@ -104,6 +104,7 @@ public final class Resolver {
         final Map<String, String> zonesBefore = new HashMap<>();
         final Map<String, Integer> lifeBefore = new LinkedHashMap<>();
         try {
+            ctx.decisions.configure(s.options().askDecisions(), s.choices());
             ScenarioLoader.load(ctx);
             // prelude: history of this turn, fully resolved, kept out of the log
             for (final Scenario.Action a : s.prelude()) {
@@ -149,6 +150,8 @@ public final class Resolver {
                                 + (d.source() == null ? "" : ", " + d.source()) + ")"))
                         .toList();
             }
+        } catch (final DecisionLog.NeedsInput e) {
+            status = Status.NEEDS_INPUT;
         } catch (final ScenarioException e) {
             status = e.status;
             problems = e.problems;
@@ -161,12 +164,33 @@ public final class Resolver {
                     java.util.Arrays.asList(lines).subList(1, Math.min(lines.length, 8)))));
         }
 
+        // a question or a bad answer may have been caught inside Forge on its way out: they still count
+        final DecisionLog.Question question = ctx.decisions.pending();
+        if (ctx.decisions.failure() instanceof ScenarioException bad && status != Status.INVALID_SCENARIO) {
+            status = bad.status;
+            problems = bad.problems;
+        } else if (question != null) {
+            status = Status.NEEDS_INPUT;
+            problems = List.of(new ScenarioException.Problem("choices[" + question.index() + "]",
+                    question.player() + ": " + question.prompt()));
+        }
+        if (status == Status.RESOLVED && ctx.decisions.unusedAnswers() > 0) {
+            ctx.warnings.add(ctx.decisions.unusedAnswers() + " answer(s) in \"choices\" were not needed");
+        }
+
         out.addProperty("status", status.json);
+        if (question != null && status == Status.NEEDS_INPUT) {
+            out.add("question", questionJson(question));
+            if (ctx.game != null) {
+                out.add("stackNow", stack(ctx)); // where the run stopped (top first)
+            }
+        }
         if (!problems.isEmpty()) {
             out.add("problems", problems(problems));
         }
         out.add("assumptions", strings(ctx.assumptions));
         out.add("warnings", strings(ctx.warnings));
+        out.add("answers", ctx.decisions.answersJson());
         out.add("aiDecisions", decisions(ctx.decisions.all()));
         if (ctx.game != null) {
             out.add("timeline", timeline);
@@ -237,6 +261,40 @@ public final class Resolver {
             a.add(o);
         }
         return a;
+    }
+
+    private static JsonObject questionJson(final DecisionLog.Question q) {
+        final JsonObject o = new JsonObject();
+        o.addProperty("index", q.index());
+        o.addProperty("player", q.player());
+        o.addProperty("kind", q.kind());
+        if (q.source() != null) {
+            o.addProperty("source", q.source());
+        }
+        o.addProperty("prompt", q.prompt());
+        final JsonArray opts = new JsonArray();
+        for (final DecisionLog.Option op : q.options()) {
+            final JsonObject x = new JsonObject();
+            x.addProperty("value", op.value());
+            x.addProperty("label", op.label());
+            opts.add(x);
+        }
+        o.add("options", opts);
+        if (q.order()) {
+            o.addProperty("order", true);
+        } else {
+            o.addProperty("min", q.min());
+            o.addProperty("max", q.max());
+        }
+        final JsonArray d = new JsonArray();
+        q.dflt().forEach(d::add);
+        o.add("default", d);
+        o.addProperty("howToAnswer", q.order()
+                ? "add to \"choices\" the list of all option values in the order you want"
+                : q.max() == 1 && q.min() == 1 ? "add the option value to \"choices\" (or \"default\")"
+                : "add to \"choices\" a list of " + (q.min() == q.max() ? q.min() : q.min() + " to " + q.max())
+                + " option values (or \"default\")");
+        return o;
     }
 
     private static JsonArray strings(final List<String> l) {
@@ -450,8 +508,8 @@ public final class Resolver {
             final String was = before.get(id);
             final Card c = ctx.card(id);
             if (was == null) {
-                if (c != null && SyntheticCards.isPlaceholder(c)) {
-                    continue;
+                if (c != null && (SyntheticCards.isPlaceholder(c) || c.isCopiedSpell())) {
+                    continue; // placeholders are not news; copies of spells are on the stack only
                 }
                 final JsonObject x = new JsonObject();
                 x.addProperty("id", id);
@@ -468,7 +526,7 @@ public final class Resolver {
             }
         }
         for (final String id : before.keySet()) {
-            if (!after.containsKey(id) && !id.startsWith("unknown#")) {
+            if (!after.containsKey(id) && !id.startsWith("unknown#") && !"stack".equals(before.get(id))) {
                 final JsonObject x = new JsonObject();
                 x.addProperty("id", id);
                 x.addProperty("from", before.get(id));

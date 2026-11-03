@@ -23,7 +23,26 @@ final class TextReport {
             final String path = o.get("path").getAsString();
             return (path.isEmpty() ? "" : path + ": ") + o.get("message").getAsString();
         });
-        if (r.has("stackBeforeResolving")) {
+        if (r.has("question")) {
+            final JsonObject q = r.getAsJsonObject("question");
+            b.append("\nQuestion for ").append(q.get("player").getAsString())
+                    .append(q.has("source") ? " (" + q.get("source").getAsString() + ")" : "").append(":\n  ")
+                    .append(q.get("prompt").getAsString()).append('\n');
+            for (final JsonElement e : q.getAsJsonArray("options")) {
+                final JsonObject o = e.getAsJsonObject();
+                b.append("    ").append(o.get("value").getAsString()).append(") ").append(o.get("label").getAsString()).append('\n');
+            }
+            b.append("  The engine's AI would answer: ").append(q.get("default")).append('\n');
+            b.append("  To answer: ").append(q.get("howToAnswer").getAsString()).append(" (answer number ")
+                    .append(q.get("index").getAsInt() + 1).append(")\n");
+        }
+        if (r.has("stackNow")) {
+            b.append("\nStack now (top first):\n");
+            for (final JsonElement e : r.getAsJsonArray("stackNow")) {
+                b.append("  ").append(stackLine(e.getAsJsonObject())).append('\n');
+            }
+        }
+        if (r.has("stackBeforeResolving") && !r.has("question")) {
             b.append("\nStack before resolving (top first):\n");
             for (final JsonElement e : r.getAsJsonArray("stackBeforeResolving")) {
                 b.append("  ").append(stackLine(e.getAsJsonObject())).append('\n');
@@ -93,6 +112,11 @@ final class TextReport {
         }
         section(b, "Assumptions", r, "assumptions", JsonElement::getAsString);
         section(b, "Warnings", r, "warnings", JsonElement::getAsString);
+        section(b, "Answers used", r, "answers", e -> {
+            final JsonObject o = e.getAsJsonObject();
+            return (o.get("index").getAsInt() + 1) + ". " + o.get("player").getAsString() + ", " + o.get("kind").getAsString()
+                    + ": " + o.get("answer").getAsString() + (o.has("default") ? " (default)" : "");
+        });
         section(b, "Decided by the engine's AI", r, "aiDecisions", e -> {
             final JsonObject o = e.getAsJsonObject();
             return o.get("player").getAsString() + ", " + o.get("kind").getAsString()

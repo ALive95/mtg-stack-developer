@@ -22,6 +22,7 @@ public record Scenario(
         List<Action> prelude,
         List<Action> actions,
         Options options,
+        List<com.google.gson.JsonElement> choices,
         JsonObject expect) {
 
     public static final String FORMAT = "stack-scenario/1";
@@ -29,7 +30,13 @@ public record Scenario(
     /** Zones a scenario can fill, in the order they are set up. */
     public static final List<String> ZONES = List.of("battlefield", "hand", "graveyard", "exile", "library");
 
-    public record Options(boolean strict, boolean checkTiming) {
+    /**
+     * @param strict      any choice left to the AI (even in auto mode) makes the status needs_input
+     * @param checkTiming board mode: a sorcery cannot be cast with a spell on the stack, ...
+     * @param askDecisions decisions during resolution become questions ("decisions": "ask", the
+     *                    default); false ("auto"): the AI decides and the result lists its choices
+     */
+    public record Options(boolean strict, boolean checkTiming, boolean askDecisions) {
     }
 
     /**

@@ -18,7 +18,8 @@ import com.google.gson.JsonObject;
  * <li>{@code stack}: names of the stack objects' sources before resolving, top first</li>
  * <li>{@code fizzled}: names of what was countered on resolution for lack of legal targets</li>
  * <li>{@code countered}: names of what left the stack without resolving (countered by a spell, ...)</li>
- * <li>{@code assumptions}, {@code warnings}, {@code aiDecisions}: how many</li>
+ * <li>{@code assumptions}, {@code warnings}, {@code aiDecisions}, {@code answers}: how many</li>
+ * <li>{@code question}: the kind of the question the run stopped at ("order triggers", "yes or no", ...)</li>
  * </ul>
  */
 public final class ExpectChecker {
@@ -50,8 +51,10 @@ public final class ExpectChecker {
                         result.has("stackBeforeResolving") ? namesOf(result.getAsJsonArray("stackBeforeResolving")) : null);
                 case "fizzled" -> passed &= add(checks, "countered on resolution", sorted(names(want)), stepNames(result, true));
                 case "countered" -> passed &= add(checks, "removed from the stack without resolving", sorted(names(want)), removed(result));
-                case "assumptions", "warnings", "aiDecisions" -> passed &= add(checks, "number of " + key, want.getAsInt(),
+                case "assumptions", "warnings", "aiDecisions", "answers" -> passed &= add(checks, "number of " + key, want.getAsInt(),
                         result.has(key) ? result.getAsJsonArray(key).size() : 0);
+                case "question" -> passed &= add(checks, "question asked", want.getAsString(),
+                        result.has("question") ? result.getAsJsonObject("question").get("kind").getAsString() : null);
                 default -> {
                     passed = false;
                     add(checks, "unknown expect key " + key, "known key", key);

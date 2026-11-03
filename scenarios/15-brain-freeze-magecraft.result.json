@@ -8,6 +8,18 @@
     "3 unknown card(s) went to B's graveyard; assumed their identity does not matter"
   ],
   "warnings": [],
+  "answers": [
+    {
+      "index": 0,
+      "kind": "order triggers",
+      "player": "A",
+      "answer": "trigger of Brain Freeze [brain-freeze]: Storm (When you cast this spell, copy it for each other spell that was cast before it this turn. You may choose new targets for the copies.), trigger of Archmage Emeritus [emeritus]: Magecraft — Whenever you cast or copy an instant or sorcery spell, draw a card.",
+      "values": [
+        "2",
+        "1"
+      ]
+    }
+  ],
   "aiDecisions": [],
   "timeline": [
     {
@@ -273,6 +285,12 @@
           "Brain Freeze",
           "Brain Freeze"
         ]
+      },
+      {
+        "what": "number of answers",
+        "ok": true,
+        "expected": 1,
+        "actual": 1
       }
     ]
   }

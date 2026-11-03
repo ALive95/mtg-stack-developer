@@ -1,0 +1,9 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Ponder: \"you may shuffle\" answered with default",
+  "description": "\"default\" lets the engine's AI answer; the answer is still listed.",
+  "players": [ { "id": "A" }, { "id": "B" } ],
+  "actions": [ { "put": "Ponder", "player": "A" } ],
+  "choices": [ "default" ],
+  "expect": { "status": "resolved", "answers": 1, "graveyard": { "A": ["Ponder"] } }
+}

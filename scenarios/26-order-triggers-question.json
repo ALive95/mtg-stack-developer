@@ -1,0 +1,11 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Two different triggers: the run asks for their order",
+  "description": "Board mode: A casts Lightning Bolt with Young Pyromancer and Guttersnipe; A must order the two triggers. No answer yet.",
+  "players": [
+    { "id": "A", "battlefield": [ { "id": "pyro", "card": "Young Pyromancer" }, { "id": "gutter", "card": "Guttersnipe" } ] },
+    { "id": "B" }
+  ],
+  "actions": [ { "player": "A", "cast": "Lightning Bolt", "targets": ["B"] } ],
+  "expect": { "status": "needs_input", "question": "order triggers" }
+}

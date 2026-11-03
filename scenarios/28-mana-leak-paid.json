@@ -1,0 +1,12 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Mana Leak, the controller pays",
+  "description": "Stack mode. The answer to \"pay {3}?\" is yes, so the Bolt resolves (mana is not modelled: paying is just the answer).",
+  "players": [ { "id": "A" }, { "id": "B" } ],
+  "actions": [
+    { "id": "bolt", "put": "Lightning Bolt", "player": "A", "targets": ["B"] },
+    { "put": "Mana Leak", "player": "B", "targets": ["@bolt"] }
+  ],
+  "choices": [ "yes" ],
+  "expect": { "status": "resolved", "life": { "B": 17 }, "answers": 1 }
+}

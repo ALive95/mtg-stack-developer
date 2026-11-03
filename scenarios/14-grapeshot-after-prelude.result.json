@@ -5,27 +5,27 @@
   "status": "resolved",
   "assumptions": [],
   "warnings": [],
-  "aiDecisions": [
+  "answers": [
     {
+      "index": 0,
+      "kind": "targets of a copy",
       "player": "A",
-      "kind": "order simultaneous triggers",
-      "choice": "put on the stack in this order (last = top): Grapeshot [grapeshot2], Grapeshot [grapeshot3]"
+      "answer": "B",
+      "values": [
+        "B"
+      ]
     },
     {
-      "player": "A",
+      "index": 1,
       "kind": "targets of a copy",
-      "source": "Grapeshot [grapeshot2]",
-      "prompt": "Grapeshot [grapeshot2] deals 1 damage to B.",
-      "choice": "B"
-    },
-    {
       "player": "A",
-      "kind": "targets of a copy",
-      "source": "Grapeshot [grapeshot3]",
-      "prompt": "Grapeshot [grapeshot3] deals 1 damage to B.",
-      "choice": "B"
+      "answer": "A",
+      "values": [
+        "A"
+      ]
     }
   ],
+  "aiDecisions": [],
   "timeline": [
     {
       "action": "actions[0]",
@@ -83,22 +83,22 @@
       "stackAfter": [
         {
           "position": 1,
+          "source": "grapeshot3",
+          "name": "Grapeshot",
+          "kind": "copy",
+          "controller": "A",
+          "text": "Grapeshot deals 1 damage to any target.",
+          "targets": [
+            "A"
+          ]
+        },
+        {
+          "position": 2,
           "source": "grapeshot2",
           "name": "Grapeshot",
           "kind": "copy",
           "controller": "A",
           "text": "Grapeshot [grapeshot2] deals 1 damage to B.",
-          "targets": [
-            "B"
-          ]
-        },
-        {
-          "position": 2,
-          "source": "grapeshot3",
-          "name": "Grapeshot",
-          "kind": "copy",
-          "controller": "A",
-          "text": "Grapeshot [grapeshot3] deals 1 damage to B.",
           "targets": [
             "B"
           ]
@@ -118,34 +118,23 @@
       "changes": {
         "life": {},
         "moved": [],
-        "created": [
-          {
-            "id": "grapeshot2",
-            "name": "Grapeshot",
-            "to": "stack"
-          },
-          {
-            "id": "grapeshot3",
-            "name": "Grapeshot",
-            "to": "stack"
-          }
-        ]
+        "created": []
       }
     },
     {
       "step": 2,
-      "resolved": "Grapeshot [grapeshot2]: Grapeshot [grapeshot2] deals 1 damage to B.",
-      "source": "grapeshot2",
+      "resolved": "Grapeshot [grapeshot3]: Grapeshot deals 1 damage to any target.",
+      "source": "grapeshot3",
       "name": "Grapeshot",
       "outcome": "resolved",
       "stackAfter": [
         {
           "position": 1,
-          "source": "grapeshot3",
+          "source": "grapeshot2",
           "name": "Grapeshot",
           "kind": "copy",
           "controller": "A",
-          "text": "Grapeshot [grapeshot3] deals 1 damage to B.",
+          "text": "Grapeshot [grapeshot2] deals 1 damage to B.",
           "targets": [
             "B"
           ]
@@ -164,22 +153,16 @@
       ],
       "changes": {
         "life": {
-          "B": -1
+          "A": -1
         },
-        "moved": [
-          {
-            "id": "grapeshot2",
-            "from": "stack",
-            "to": "outside the game"
-          }
-        ],
+        "moved": [],
         "created": []
       }
     },
     {
       "step": 3,
-      "resolved": "Grapeshot [grapeshot3]: Grapeshot [grapeshot3] deals 1 damage to B.",
-      "source": "grapeshot3",
+      "resolved": "Grapeshot [grapeshot2]: Grapeshot [grapeshot2] deals 1 damage to B.",
+      "source": "grapeshot2",
       "name": "Grapeshot",
       "outcome": "resolved",
       "stackAfter": [
@@ -199,13 +182,7 @@
         "life": {
           "B": -1
         },
-        "moved": [
-          {
-            "id": "grapeshot3",
-            "from": "stack",
-            "to": "outside the game"
-          }
-        ],
+        "moved": [],
         "created": []
       }
     },
@@ -235,7 +212,7 @@
   "final": {
     "players": {
       "A": {
-        "life": 20,
+        "life": 19,
         "battlefield": [],
         "hand": [],
         "graveyard": [
@@ -256,7 +233,7 @@
         "librarySize": 40
       },
       "B": {
-        "life": 13,
+        "life": 14,
         "battlefield": [],
         "hand": [],
         "graveyard": [],
@@ -268,7 +245,8 @@
   },
   "changes": {
     "life": {
-      "B": -3
+      "A": -1,
+      "B": -2
     },
     "moved": [
       {
@@ -286,14 +264,14 @@
     "STACK_RESOLVE: Storm (When you cast this spell, copy it for each other spell that was cast before it this turn. You may choose new targets for the copies.)",
     "STACK_ADD: A cast Grapeshot targeting [B]",
     "STACK_ADD: A cast Grapeshot targeting [B]",
+    "DAMAGE: Grapeshot [grapeshot3] deals 1 non-combat damage to A.",
+    "LIFE: Life: A 20 > 19",
+    "STACK_RESOLVE: Grapeshot deals 1 damage to any target.",
     "DAMAGE: Grapeshot [grapeshot2] deals 1 non-combat damage to B.",
     "LIFE: Life: B 16 > 15",
     "STACK_RESOLVE: Grapeshot [grapeshot2] deals 1 damage to B.",
-    "DAMAGE: Grapeshot [grapeshot3] deals 1 non-combat damage to B.",
-    "LIFE: Life: B 15 > 14",
-    "STACK_RESOLVE: Grapeshot [grapeshot3] deals 1 damage to B.",
     "DAMAGE: Grapeshot [grapeshot] deals 1 non-combat damage to B.",
-    "LIFE: Life: B 14 > 13",
+    "LIFE: Life: B 15 > 14",
     "STACK_RESOLVE: Grapeshot [grapeshot] deals 1 damage to B."
   ],
   "events": [
@@ -304,18 +282,18 @@
     "SpellRemovedFromStack Stack removed Storm (When you cast this spell, copy it for each other spell that was cast before it this turn. You may choose new targets for the copies.) [Card: Grapeshot (83), Activator: A, SpellAbility: Grapeshot deals 1 damage to any target.]",
     "SpellAbilityCast A cast Grapeshot deals 1 damage to any target.",
     "SpellAbilityCast A cast Grapeshot deals 1 damage to any target.",
-    "PlayerDamaged B took 1 damage from Grapeshot (84)",
-    "PlayerLivesChanged B's lives changed: 16 -> 15",
+    "PlayerDamaged A took 1 damage from Grapeshot (84)",
+    "PlayerLivesChanged A's lives changed: 20 -> 19",
     "SpellResolved Stack resolved Grapeshot deals 1 damage to any target.",
     "SpellRemovedFromStack Stack removed Grapeshot deals 1 damage to any target.",
     "SpellRemovedFromStack Stack removed Grapeshot deals 1 damage to any target.",
     "PlayerDamaged B took 1 damage from Grapeshot (85)",
-    "PlayerLivesChanged B's lives changed: 15 -> 14",
+    "PlayerLivesChanged B's lives changed: 16 -> 15",
     "SpellResolved Stack resolved Grapeshot deals 1 damage to any target.",
     "SpellRemovedFromStack Stack removed Grapeshot deals 1 damage to any target.",
     "SpellRemovedFromStack Stack removed Grapeshot deals 1 damage to any target.",
     "PlayerDamaged B took 1 damage from Grapeshot (83)",
-    "PlayerLivesChanged B's lives changed: 14 -> 13",
+    "PlayerLivesChanged B's lives changed: 15 -> 14",
     "SpellResolved Stack resolved Grapeshot deals 1 damage to any target.",
     "CardChangeZone Grapeshot (83) : [Stack] -> [Graveyard]",
     "SpellRemovedFromStack Stack removed Grapeshot deals 1 damage to any target."
@@ -340,6 +318,24 @@
           "Grapeshot",
           "Grapeshot"
         ]
+      },
+      {
+        "what": "life of A",
+        "ok": true,
+        "expected": 19,
+        "actual": 19
+      },
+      {
+        "what": "life of B",
+        "ok": true,
+        "expected": 14,
+        "actual": 14
+      },
+      {
+        "what": "number of answers",
+        "ok": true,
+        "expected": 2,
+        "actual": 2
       }
     ]
   }

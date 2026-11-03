@@ -47,6 +47,8 @@ public final class RunContext {
     public RunContext(final Scenario scenario) {
         this.scenario = scenario;
         decisions.setDescriber(this::describe);
+        decisions.setCleaner(this::clean);
+        decisions.setValuer(o -> o instanceof Card c ? idOf(c) : o instanceof Player p ? p.getName() : describe(o));
     }
 
     // ---- ids ---------------------------------------------------------------------------------------

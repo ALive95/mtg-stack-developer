@@ -1,0 +1,161 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Ponder: \"you may shuffle\" answered with default",
+  "engine": "forge@07d4f918",
+  "status": "resolved",
+  "assumptions": [],
+  "warnings": [],
+  "answers": [
+    {
+      "index": 0,
+      "kind": "yes or no",
+      "player": "A",
+      "answer": "no",
+      "values": [
+        "no"
+      ],
+      "default": true
+    }
+  ],
+  "aiDecisions": [],
+  "timeline": [
+    {
+      "action": "actions[0]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "ponder",
+          "name": "Ponder",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Look at the top 3 cards of A's library. Then put them back in any order.You may have that player shuffle their library. A draws a card."
+        }
+      ]
+    }
+  ],
+  "stackBeforeResolving": [
+    {
+      "position": 1,
+      "source": "ponder",
+      "name": "Ponder",
+      "kind": "spell",
+      "controller": "A",
+      "text": "Look at the top 3 cards of A's library. Then put them back in any order.You may have that player shuffle their library. A draws a card."
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "resolved": "Ponder [ponder]: Look at the top 3 cards of A's library. Then put them back in any order.You may have that player shuffle their library. A draws a card.",
+      "source": "ponder",
+      "name": "Ponder",
+      "outcome": "resolved",
+      "stackAfter": [],
+      "changes": {
+        "life": {},
+        "moved": [
+          {
+            "id": "ponder",
+            "name": "Ponder",
+            "from": "stack",
+            "to": "A's graveyard"
+          },
+          {
+            "name": "1 unknown card",
+            "count": 1,
+            "from": "A's library",
+            "to": "A's hand"
+          }
+        ],
+        "created": []
+      }
+    }
+  ],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "handUnknown": 1,
+        "graveyard": [
+          {
+            "id": "ponder",
+            "name": "Ponder"
+          }
+        ],
+        "exile": [],
+        "librarySize": 39
+      },
+      "B": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": true
+  },
+  "changes": {
+    "life": {},
+    "moved": [
+      {
+        "id": "ponder",
+        "name": "Ponder",
+        "from": "stack",
+        "to": "A's graveyard"
+      },
+      {
+        "name": "1 unknown card",
+        "count": 1,
+        "from": "A's library",
+        "to": "A's hand"
+      }
+    ],
+    "created": []
+  },
+  "log": [
+    "STACK_ADD: A cast Ponder",
+    "STACK_RESOLVE: Look at the top 3 cards of A's library. Then put them back in any order.You may have that player shuffle their library. A draws a card."
+  ],
+  "events": [
+    "CardChangeZone Ponder (81) : [None] -> [Stack]",
+    "SpellAbilityCast A cast Look at the top three cards of your library, then put them back in any order. You may shuffle. Draw a card. ",
+    "CardChangeZone Unknown Card (3) : [Library] -> [Library]",
+    "CardChangeZone Unknown Card (2) : [Library] -> [Library]",
+    "CardChangeZone Unknown Card (1) : [Library] -> [Library]",
+    "CardChangeZone Unknown Card (1) : [Library] -> [Hand]",
+    "SpellResolved Stack resolved Look at the top three cards of your library, then put them back in any order. You may shuffle. Draw a card. ",
+    "CardChangeZone Ponder (81) : [Stack] -> [Graveyard]",
+    "SpellRemovedFromStack Stack removed Look at the top three cards of your library, then put them back in any order. You may shuffle. Draw a card. "
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "resolved",
+        "actual": "resolved"
+      },
+      {
+        "what": "number of answers",
+        "ok": true,
+        "expected": 1,
+        "actual": 1
+      },
+      {
+        "what": "graveyard of A",
+        "ok": true,
+        "expected": [
+          "Ponder"
+        ],
+        "actual": [
+          "Ponder"
+        ]
+      }
+    ]
+  }
+}

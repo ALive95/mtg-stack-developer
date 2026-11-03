@@ -1,6 +1,6 @@
 # Magic Stack Resolver — Implementation Plan
 
-*Version 2.4 — 3 November 2026 (Phase 0–3 done, stack mode added; see section 11). Based on the idea document of 23 October 2026, now targeting **Android**, with a **public release on Google Play** as the goal.*
+*Version 2.5 — 3 November 2026 (Phase 0–3 done, stack mode, Phase 4 decisions done; see section 11). Based on the idea document of 23 October 2026, now targeting **Android**, with a **public release on Google Play** as the goal.*
 
 ## 1. Goal (unchanged)
 
@@ -106,7 +106,7 @@ Also a `:resolver-cli` (JVM) module: `resolve scenario.json > result.json`, used
 ### Key design decisions
 
 1. **The stack is the input** *(revised 3 Nov 2026)*. The app is a stack, not a game board: the user puts spells, activated abilities and triggered abilities directly on the stack ("stack mode", `put`), all costs already paid, sources not necessarily on the board, triggers entered by hand. The board is optional, for seeing the full outcome (permanents that react during resolution). "Board mode" (`cast`/`activate`, replaying casts so Forge adds the triggers) stays available. Later: when a spell is added in stack mode with a board, the app *suggests* the triggers a real cast would cause, one tap to add (option 3, not built yet).
-2. **The engine thread blocks, the UI never does.** Forge's loop runs on a dedicated thread; when `ScriptedController` needs a decision not provided by the scenario, it publishes a `NeedsInput(choiceSpec)` and waits on a queue; the UI answers through `answer()`.
+2. **Questions by replay, not by pausing** *(revised 3 Nov 2026)*. When a decision is not answered by the scenario, the run stops with `needs_input` and a question; the answer is appended to `choices` and the scenario runs again from the start. Runs are deterministic and take milliseconds, so no engine thread has to be paused and resumed. (The Android app still runs the engine off the UI thread.)
 3. **Explicit choices only.** The AI is never allowed to make a meaningful choice silently. Allowed defaults: "pass priority", "no responses", "yes to may-abilities only if scenario says so". Everything else becomes `NEEDS_INPUT`, and every answer is recorded in the scenario so runs are reproducible.
 4. **Deterministic RNG**: seed stored in the scenario and in the result.
 5. **Stable instance IDs**: scenario IDs (`pyro1`) mapped to Forge card IDs, used in every event and snapshot.
@@ -198,8 +198,8 @@ Done early because it is the second biggest risk.
 
 ### Phase 4 — Step-by-step and choices (≈ 2 weeks)
 - [x] `StepRunner.resolveNext()` / `resolveAll()` with snapshots between steps. *(Done in Phase 3: each step has `changes` and `stackAfter`, the base of "keep going".)*
-- [ ] `ScriptedController`: override target, mode, order-of-triggers (APNAP/same controller), may-abilities, choose card/number/color, replacement-effect ordering. Unknown decisions → `NEEDS_INPUT`.
-- [ ] Resume after an answer; record the answer into the scenario.
+- [x] Decisions become questions (`RecordingController` + `DecisionLog`): trigger order, may-abilities and optional triggers, choose cards/permanents/players, number, colour, type, modes of triggers, "unless pays", order of cards to library/graveyard, replacement-effect order, top/bottom, targets of triggers and copies. Unanswered → `needs_input` with a `question` (options, default = the AI's answer). `"decisions": "auto"` keeps the AI deciding. *(Not yet: a copied counterspell's target on the stack, dividing damage, X chosen during resolution.)*
+- [x] Resume after an answer: answers go in `choices` (in order) and the scenario is replayed; `"default"` delegates one answer to the AI; leftover answers give a warning.
 - [ ] Normalized event messages (human-readable English first, Italian later).
 - [x] Distinguish "countered by a spell" from "countered on resolution (illegal targets)". *(Done in Phase 3: step `outcome` and `removedFromStack`.)*
 - [ ] `incomplete_information` when an effect touches unknown hidden zones (library, hand).
@@ -291,3 +291,5 @@ Done early because it is the second biggest risk.
 - Next: Phase 4 (`NEEDS_INPUT` questions instead of AI decisions, resuming with answers), or the Phase 2 leftovers (API 26–28 emulator, real phone).
 
 **3 Nov 2026 (later) — stack mode.** Decided with the user: the app is a stack, not a board. New `put` action: a spell, an activated ability (`"ability"`) or a triggered ability (`"trigger"`) goes straight on the stack, as already cast/activated: no costs paid, no triggers fired while putting it (Forge's triggers are switched off for that moment), source outside the game unless it is on the board. Board mode (`cast`/`activate`) stays. Triggers that refer to what triggered them ("that spell's controller") are refused in stack mode for now (`unsupported`). Each resolution step now reports its own `changes` (tokens, life, zone moves, draws as "2 unknown cards: library → hand"). 25 golden scenarios (new: stack-mode Bolt + Pyromancer trigger, Mogg Fanatic ability, Counterspell + Stifle on a trigger, and the Deadly Dispute / Academy Manufactor / Reckless Fireweaver example in both modes); 36 tests pass. Forge overview for contributors: `docs/forge-overview.md`.
+
+**3 Nov 2026 (evening, autonomous session) — Phase 4: decisions become questions.** Every real choice during resolution goes through `DecisionLog.decide`: the next answer in `choices`, or a question (`needs_input`, with options and the AI's default), or the AI (`"decisions": "auto"`). Choices with one possible outcome are not asked (identical triggers, identical or unknown cards). Targets of triggers and copies are asked too, and a different answer re-targets the object on the stack. Found and fixed: Forge's AI modifies the lists it is given (discard, trigger ordering), so the options are copied before asking it. 32 golden scenarios (new: trigger order asked / answered, Mana Leak paid / not paid, discard choice, `"default"`, `auto` mode; Grapeshot copies and Brain Freeze now answered), 43 tests pass. Not done: faster PC startup (prebuilt name index for the plain cardsfolder); a re-targeted copy's stack text is generic ("deals 1 damage to any target").

@@ -1,7 +1,7 @@
 {
   "format": "stack-scenario/1",
   "name": "Brain Freeze with an unspecified target, magecraft",
-  "description": "Only the magecraft trigger matters, so Brain Freeze's target is left unspecified.",
+  "description": "Only the magecraft trigger matters, so Brain Freeze's target is left unspecified. A orders its two triggers: storm first, magecraft on top.",
   "players": [
     {
       "id": "A",
@@ -31,6 +31,13 @@
       "Archmage Emeritus",
       "Brain Freeze",
       "Brain Freeze"
+    ],
+    "answers": 1
+  },
+  "choices": [
+    [
+      "brain-freeze",
+      "emeritus"
     ]
-  }
+  ]
 }

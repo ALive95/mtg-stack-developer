@@ -1,0 +1,11 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Mana Leak, the controller does not pay",
+  "players": [ { "id": "A" }, { "id": "B" } ],
+  "actions": [
+    { "id": "bolt", "put": "Lightning Bolt", "player": "A", "targets": ["B"] },
+    { "put": "Mana Leak", "player": "B", "targets": ["@bolt"] }
+  ],
+  "choices": [ "no" ],
+  "expect": { "status": "resolved", "life": { "B": 20 }, "countered": ["Lightning Bolt"] }
+}

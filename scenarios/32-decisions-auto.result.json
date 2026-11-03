@@ -1,0 +1,296 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Decisions left to the AI (options.decisions = auto)",
+  "engine": "forge@07d4f918",
+  "status": "resolved",
+  "assumptions": [],
+  "warnings": [],
+  "answers": [],
+  "aiDecisions": [
+    {
+      "player": "A",
+      "kind": "order triggers",
+      "prompt": "Order your triggers: the first goes on the stack first, the last ends on top (resolves first)",
+      "choice": "trigger of Guttersnipe [gutter]: Whenever you cast an instant or sorcery spell, Guttersnipe deals 2 damage to each opponent., trigger of Young Pyromancer [pyro]: Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token."
+    }
+  ],
+  "timeline": [
+    {
+      "action": "actions[0]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "pyro",
+          "name": "Young Pyromancer",
+          "kind": "trigger",
+          "controller": "A",
+          "text": "Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token."
+        },
+        {
+          "position": 2,
+          "source": "gutter",
+          "name": "Guttersnipe",
+          "kind": "trigger",
+          "controller": "A",
+          "text": "Whenever you cast an instant or sorcery spell, Guttersnipe deals 2 damage to each opponent."
+        },
+        {
+          "position": 3,
+          "source": "lightning-bolt",
+          "name": "Lightning Bolt",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Lightning Bolt [lightning-bolt] deals 3 damage to B.",
+          "targets": [
+            "B"
+          ]
+        }
+      ]
+    }
+  ],
+  "stackBeforeResolving": [
+    {
+      "position": 1,
+      "source": "pyro",
+      "name": "Young Pyromancer",
+      "kind": "trigger",
+      "controller": "A",
+      "text": "Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token."
+    },
+    {
+      "position": 2,
+      "source": "gutter",
+      "name": "Guttersnipe",
+      "kind": "trigger",
+      "controller": "A",
+      "text": "Whenever you cast an instant or sorcery spell, Guttersnipe deals 2 damage to each opponent."
+    },
+    {
+      "position": 3,
+      "source": "lightning-bolt",
+      "name": "Lightning Bolt",
+      "kind": "spell",
+      "controller": "A",
+      "text": "Lightning Bolt [lightning-bolt] deals 3 damage to B.",
+      "targets": [
+        "B"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "resolved": "trigger of Young Pyromancer [pyro]: Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token.",
+      "source": "pyro",
+      "name": "Young Pyromancer",
+      "outcome": "resolved",
+      "stackAfter": [
+        {
+          "position": 1,
+          "source": "gutter",
+          "name": "Guttersnipe",
+          "kind": "trigger",
+          "controller": "A",
+          "text": "Whenever you cast an instant or sorcery spell, Guttersnipe deals 2 damage to each opponent."
+        },
+        {
+          "position": 2,
+          "source": "lightning-bolt",
+          "name": "Lightning Bolt",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Lightning Bolt [lightning-bolt] deals 3 damage to B.",
+          "targets": [
+            "B"
+          ]
+        }
+      ],
+      "changes": {
+        "life": {},
+        "moved": [],
+        "created": [
+          {
+            "id": "token1",
+            "name": "Elemental Token",
+            "to": "A's battlefield"
+          }
+        ]
+      }
+    },
+    {
+      "step": 2,
+      "resolved": "trigger of Guttersnipe [gutter]: Whenever you cast an instant or sorcery spell, Guttersnipe deals 2 damage to each opponent.",
+      "source": "gutter",
+      "name": "Guttersnipe",
+      "outcome": "resolved",
+      "stackAfter": [
+        {
+          "position": 1,
+          "source": "lightning-bolt",
+          "name": "Lightning Bolt",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Lightning Bolt [lightning-bolt] deals 3 damage to B.",
+          "targets": [
+            "B"
+          ]
+        }
+      ],
+      "changes": {
+        "life": {
+          "B": -2
+        },
+        "moved": [],
+        "created": []
+      }
+    },
+    {
+      "step": 3,
+      "resolved": "Lightning Bolt [lightning-bolt]: Lightning Bolt [lightning-bolt] deals 3 damage to B.",
+      "source": "lightning-bolt",
+      "name": "Lightning Bolt",
+      "outcome": "resolved",
+      "stackAfter": [],
+      "changes": {
+        "life": {
+          "B": -3
+        },
+        "moved": [
+          {
+            "id": "lightning-bolt",
+            "name": "Lightning Bolt",
+            "from": "stack",
+            "to": "A's graveyard"
+          }
+        ],
+        "created": []
+      }
+    }
+  ],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [
+          {
+            "id": "gutter",
+            "name": "Guttersnipe",
+            "power": 2,
+            "toughness": 2
+          },
+          {
+            "id": "pyro",
+            "name": "Young Pyromancer",
+            "power": 2,
+            "toughness": 1
+          },
+          {
+            "id": "token1",
+            "name": "Elemental Token",
+            "token": true,
+            "power": 1,
+            "toughness": 1
+          }
+        ],
+        "hand": [],
+        "graveyard": [
+          {
+            "id": "lightning-bolt",
+            "name": "Lightning Bolt"
+          }
+        ],
+        "exile": [],
+        "librarySize": 40
+      },
+      "B": {
+        "life": 15,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": true
+  },
+  "changes": {
+    "life": {
+      "B": -5
+    },
+    "moved": [
+      {
+        "id": "lightning-bolt",
+        "name": "Lightning Bolt",
+        "from": "A's hand",
+        "to": "A's graveyard"
+      }
+    ],
+    "created": [
+      {
+        "id": "token1",
+        "name": "Elemental Token",
+        "to": "A's battlefield"
+      }
+    ]
+  },
+  "log": [
+    "STACK_ADD: A cast Lightning Bolt targeting [B]",
+    "STACK_ADD: A triggered Guttersnipe",
+    "STACK_ADD: A triggered Young Pyromancer",
+    "STACK_RESOLVE: Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token.",
+    "DAMAGE: Guttersnipe [gutter] deals 2 non-combat damage to B.",
+    "LIFE: Life: B 20 > 18",
+    "STACK_RESOLVE: Whenever you cast an instant or sorcery spell, Guttersnipe deals 2 damage to each opponent.",
+    "DAMAGE: Lightning Bolt [lightning-bolt] deals 3 non-combat damage to B.",
+    "LIFE: Life: B 18 > 15",
+    "STACK_RESOLVE: Lightning Bolt [lightning-bolt] deals 3 damage to B."
+  ],
+  "events": [
+    "CardChangeZone Lightning Bolt (83) : [Hand] -> [Stack]",
+    "SpellAbilityCast A cast Lightning Bolt deals 3 damage to any target.",
+    "SpellAbilityCast A triggered Whenever you cast an instant or sorcery spell, Guttersnipe deals 2 damage to each opponent. [Card: Lightning Bolt (83), Activator: A, SpellAbility: Lightning Bolt deals 3 damage to any target.]",
+    "SpellAbilityCast A triggered Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token. [Card: Lightning Bolt (83), Activator: A, SpellAbility: Lightning Bolt deals 3 damage to any target.]",
+    "CardChangeZone Elemental Token (86) : [null] -> [Battlefield]",
+    "TokenCreated Token created",
+    "SpellResolved Stack resolved Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token. [Card: Lightning Bolt (83), Activator: A, SpellAbility: Lightning Bolt deals 3 damage to any target.]",
+    "SpellRemovedFromStack Stack removed Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token. [Card: Lightning Bolt (83), Activator: A, SpellAbility: Lightning Bolt deals 3 damage to any target.]",
+    "PlayerDamaged B took 2 damage from Guttersnipe (2)",
+    "PlayerLivesChanged B's lives changed: 20 -> 18",
+    "SpellResolved Stack resolved Whenever you cast an instant or sorcery spell, Guttersnipe deals 2 damage to each opponent. [Card: Lightning Bolt (83), Activator: A, SpellAbility: Lightning Bolt deals 3 damage to any target.]",
+    "SpellRemovedFromStack Stack removed Whenever you cast an instant or sorcery spell, Guttersnipe deals 2 damage to each opponent. [Card: Lightning Bolt (83), Activator: A, SpellAbility: Lightning Bolt deals 3 damage to any target.]",
+    "PlayerDamaged B took 3 damage from Lightning Bolt (83)",
+    "PlayerLivesChanged B's lives changed: 18 -> 15",
+    "SpellResolved Stack resolved Lightning Bolt deals 3 damage to any target.",
+    "CardChangeZone Lightning Bolt (83) : [Stack] -> [Graveyard]",
+    "SpellRemovedFromStack Stack removed Lightning Bolt deals 3 damage to any target."
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "resolved",
+        "actual": "resolved"
+      },
+      {
+        "what": "life of B",
+        "ok": true,
+        "expected": 15,
+        "actual": 15
+      },
+      {
+        "what": "number of aiDecisions",
+        "ok": true,
+        "expected": 1,
+        "actual": 1
+      },
+      {
+        "what": "number of answers",
+        "ok": true,
+        "expected": 0,
+        "actual": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,203 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Kolaghan's Command: B chooses what to discard",
+  "engine": "forge@07d4f918",
+  "status": "resolved",
+  "assumptions": [],
+  "warnings": [],
+  "answers": [
+    {
+      "index": 0,
+      "kind": "choose cards to discard",
+      "player": "B",
+      "answer": "Island [island]",
+      "values": [
+        "island"
+      ]
+    }
+  ],
+  "aiDecisions": [],
+  "timeline": [
+    {
+      "action": "actions[0]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "kolaghans-command",
+          "name": "Kolaghan's Command",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Target player discards a card. (Targeting: B) Kolaghan's Command deals 2 damage to any target. (Targeting: Grizzly Bears [bears])",
+          "targets": [
+            "B",
+            "bears"
+          ]
+        }
+      ]
+    }
+  ],
+  "stackBeforeResolving": [
+    {
+      "position": 1,
+      "source": "kolaghans-command",
+      "name": "Kolaghan's Command",
+      "kind": "spell",
+      "controller": "A",
+      "text": "Target player discards a card. (Targeting: B) Kolaghan's Command deals 2 damage to any target. (Targeting: Grizzly Bears [bears])",
+      "targets": [
+        "B",
+        "bears"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "resolved": "Kolaghan's Command [kolaghans-command]: Target player discards a card. (Targeting: B) Kolaghan's Command deals 2 damage to any target. (Targeting: Grizzly Bears [bears])",
+      "source": "kolaghans-command",
+      "name": "Kolaghan's Command",
+      "outcome": "resolved",
+      "stackAfter": [],
+      "changes": {
+        "life": {},
+        "moved": [
+          {
+            "id": "bears",
+            "name": "Grizzly Bears",
+            "from": "B's battlefield",
+            "to": "B's graveyard"
+          },
+          {
+            "id": "island",
+            "name": "Island",
+            "from": "B's hand",
+            "to": "B's graveyard"
+          },
+          {
+            "id": "kolaghans-command",
+            "name": "Kolaghan's Command",
+            "from": "stack",
+            "to": "A's graveyard"
+          }
+        ],
+        "created": []
+      }
+    }
+  ],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [
+          {
+            "id": "kolaghans-command",
+            "name": "Kolaghan's Command"
+          }
+        ],
+        "exile": [],
+        "librarySize": 40
+      },
+      "B": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [
+          {
+            "id": "bolt",
+            "name": "Lightning Bolt"
+          }
+        ],
+        "graveyard": [
+          {
+            "id": "bears",
+            "name": "Grizzly Bears"
+          },
+          {
+            "id": "island",
+            "name": "Island"
+          }
+        ],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": true
+  },
+  "changes": {
+    "life": {},
+    "moved": [
+      {
+        "id": "bears",
+        "name": "Grizzly Bears",
+        "from": "B's battlefield",
+        "to": "B's graveyard"
+      },
+      {
+        "id": "island",
+        "name": "Island",
+        "from": "B's hand",
+        "to": "B's graveyard"
+      },
+      {
+        "id": "kolaghans-command",
+        "name": "Kolaghan's Command",
+        "from": "stack",
+        "to": "A's graveyard"
+      }
+    ],
+    "created": []
+  },
+  "log": [
+    "STACK_ADD: A cast Kolaghan's Command",
+    "DISCARD: B discards Island [island].",
+    "DAMAGE: Kolaghan's Command [kolaghans-command] deals 2 damage to Grizzly Bears [bears].",
+    "STACK_RESOLVE: Target player discards a card. (Targeting: B) Kolaghan's Command deals 2 damage to any target. (Targeting: Grizzly Bears [bears])",
+    "ZONE_CHANGE: Grizzly Bears [bears] was put into Graveyard from Battlefield."
+  ],
+  "events": [
+    "CardChangeZone Kolaghan's Command (84) : [None] -> [Stack]",
+    "SpellAbilityCast A cast Choose two —\r\n• Return target creature card from your graveyard to your hand.\r\n• Target player discards a card.\r\n• Destroy target artifact.\r\n• Kolaghan's Command deals 2 damage to any target.\r\n\r\n Target player discards a card. Kolaghan's Command deals 2 damage to any target.",
+    "CardChangeZone Island (42) : [Hand] -> [Graveyard]",
+    "AddLog GameEventAddLog[type=DISCARD, message=B discards Island (42)., sourceCard=Island (42)]",
+    "CardDamaged Kolaghan's Command (84) dealt 2 Normal damage to Grizzly Bears (41)",
+    "SpellResolved Stack resolved Choose two —\r\n• Return target creature card from your graveyard to your hand.\r\n• Target player discards a card.\r\n• Destroy target artifact.\r\n• Kolaghan's Command deals 2 damage to any target.\r\n\r\n Target player discards a card. Kolaghan's Command deals 2 damage to any target.",
+    "CardChangeZone Kolaghan's Command (84) : [Stack] -> [Graveyard]",
+    "SpellRemovedFromStack Stack removed Choose two —\r\n• Return target creature card from your graveyard to your hand.\r\n• Target player discards a card.\r\n• Destroy target artifact.\r\n• Kolaghan's Command deals 2 damage to any target.\r\n\r\n Target player discards a card. Kolaghan's Command deals 2 damage to any target.",
+    "CardDestroyed Card destroyed",
+    "CardChangeZone Grizzly Bears (41) : [Battlefield] -> [Graveyard]"
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "resolved",
+        "actual": "resolved"
+      },
+      {
+        "what": "graveyard of B",
+        "ok": true,
+        "expected": [
+          "Grizzly Bears",
+          "Island"
+        ],
+        "actual": [
+          "Grizzly Bears",
+          "Island"
+        ]
+      },
+      {
+        "what": "hand of B",
+        "ok": true,
+        "expected": [
+          "Lightning Bolt"
+        ],
+        "actual": [
+          "Lightning Bolt"
+        ]
+      }
+    ]
+  }
+}

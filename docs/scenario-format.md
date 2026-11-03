@@ -58,7 +58,8 @@ result.
 | `turn` | `{ "active": "A", "phase": "MAIN1" }` (default: first player, main phase 1; also `MAIN2`, `UPKEEP`, `END_OF_TURN`, ...) |
 | `prelude` | actions that happened earlier this turn; each is resolved completely and kept out of the log (storm count, "a creature died this turn") |
 | `actions` | what was put on the stack, in order, plus optional `{ "resolve": 1 }` / `{ "resolve": "all" }` steps |
-| `options` | `checkTiming` (default `true`: a sorcery cannot be cast with a spell on the stack), `strict` (default `false`: any choice left to the engine's AI makes the status `needs_input`) |
+| `options` | `decisions`: `"ask"` (default: choices during resolution become questions) or `"auto"` (the engine's AI decides and the result lists its choices); `checkTiming` (default `true`: a sorcery cannot be cast with a spell on the stack); `strict` (default `false`: any choice left to the AI makes the status `needs_input`) |
+| `choices` | answers to the questions asked during resolution, in order (see "Decisions") |
 | `rngSeed` | for anything random; default 0 |
 | `expect` | checks on the result (see below) |
 
@@ -156,15 +157,62 @@ Other costs:
 
 A spell card used as a target means the spell on the stack (`"targets": ["bolt"]` counters it).
 
+## Decisions during resolution
+
+Some choices only come up while the stack resolves:
+- the order of a player's simultaneous triggers;
+- "you may" (optional triggers, optional effects);
+- choosing cards, permanents or players for an effect (what to discard, what to sacrifice, ...);
+- a number, a colour, a creature type;
+- the modes of a modal trigger;
+- "unless its controller pays" (Mana Leak);
+- the order of cards going to a library or graveyard;
+- which replacement effect applies first;
+- the targets of triggers and of copies (storm copies of Grapeshot).
+
+By default each such choice stops the run with status `needs_input` and a `question`:
+
+```json
+"question": {
+  "index": 0, "player": "A", "kind": "order triggers",
+  "prompt": "Order your triggers: the first goes on the stack first, the last ends on top (resolves first)",
+  "options": [ { "value": "1", "label": "trigger of Young Pyromancer [pyro]: ..." },
+               { "value": "2", "label": "trigger of Guttersnipe [gutter]: ..." } ],
+  "order": true, "default": ["2", "1"]
+}
+```
+
+Answer it by adding to `choices` and running again. Runs are deterministic and take milliseconds,
+so the scenario is simply replayed with the answers so far until the next question.
+
+```json
+"choices": [ ["pyro", "gutter"], "yes", "island", "default" ]
+```
+
+- An answer is an option `value`, a label (if unique), or the id in brackets in a label (`"pyro"`).
+  `true`/`false` mean `"yes"`/`"no"`. Several values: a list. For `order` questions, all options
+  in order.
+- `"default"` lets the engine's AI answer that one (listed in `answers` with `"default": true`).
+- "unless pays": mana is not modelled, so `"yes"` simply means it was paid.
+- Choices with only one possible outcome are never asked: identical triggers (three Fireweaver
+  triggers), discarding from a hand of identical or unknown cards, ...
+- With `"options": { "decisions": "auto" }` nothing is asked: the AI decides, and the result lists
+  its choices in `aiDecisions`.
+- During the `prelude` the AI decides silently.
+
+The result lists the answers it used in `answers`. Answers left over at the end produce a warning.
+
 ## Result (`stack-result/1`)
 
 | Field | Meaning |
 |---|---|
-| `status` | `resolved`, `needs_input` (something must be chosen: X, modes, targets, a paid object), `invalid_scenario`, `unsupported`, `incomplete_information`, `engine_error` |
+| `status` | `resolved`, `needs_input` (something must be chosen: X, modes, targets, a paid object, or a `question` during resolution), `invalid_scenario`, `unsupported`, `incomplete_information`, `engine_error` |
+| `question`, `stackNow` | when stopped at a decision: the question (see "Decisions") and the stack at that moment |
+| `answers` | the answers from `choices` that were used |
 | `problems` | `{ path, message }`, the path points into the scenario (`actions[1].targets[0]`) |
 | `assumptions` | defaults the run applied (unspecified targets, skipped costs, unknown cards moved) |
 | `warnings` | e.g. the game ended, a placeholder target left the battlefield |
-| `aiDecisions` | choices the engine's AI made during resolution (trigger order, targets of triggers and copies, "choose a card", optional triggers). Phase 4 turns these into questions |
+| `aiDecisions` | choices the engine's AI made (mode `auto`, or the few not asked yet, such as a copied counterspell's target on the stack) |
 | `timeline` | the stack after each action |
 | `stackBeforeResolving` | top first: `source`, `name`, `kind` (spell, ability, trigger, copy), `controller`, `text`, `targets` |
 | `steps` | each resolution: what resolved, `outcome` (resolved, or countered on resolution because all targets were illegal), `removedFromStack` (countered by a spell, ...), `changes` (what this step did to the board) and `stackAfter`. This is the app's "keep going": one step at a time |
@@ -177,7 +225,8 @@ A spell card used as a target means the spell on the stack (`"targets": ["bolt"]
 
 `status`, `life` (`{"B": 17}`), `battlefield` / `hand` / `graveyard` / `exile` (`{"A": [names]}`, in
 any order, without unknown cards), `stack` (source names before resolving, top first), `fizzled`,
-`countered` (names), and counts for `assumptions`, `warnings`, `aiDecisions`.
+`countered` (names), counts for `assumptions`, `warnings`, `aiDecisions`, `answers`, and
+`question` (the kind of question the run stopped at, e.g. `"order triggers"`).
 
 ## Golden scenarios
 

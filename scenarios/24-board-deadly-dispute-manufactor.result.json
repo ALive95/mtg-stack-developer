@@ -5,13 +5,8 @@
   "status": "resolved",
   "assumptions": [],
   "warnings": [],
-  "aiDecisions": [
-    {
-      "player": "A",
-      "kind": "order simultaneous triggers",
-      "choice": "put on the stack in this order (last = top): trigger of Reckless Fireweaver [fireweaver], trigger of Reckless Fireweaver [fireweaver], trigger of Reckless Fireweaver [fireweaver]"
-    }
-  ],
+  "answers": [],
+  "aiDecisions": [],
   "timeline": [
     {
       "action": "actions[0]",

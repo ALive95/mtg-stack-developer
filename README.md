@@ -10,7 +10,7 @@ is © Wizards of the Coast LLC.
 
 ## Status
 
-Phases 0–3 done: engine proof of concept, Android spike, scenario format and CLI. Plan:
+Phases 0–3 done (engine proof of concept, Android spike, scenario format and CLI), Phase 4 decisions done. Plan:
 [`docs/plan.md`](docs/plan.md). Scenario format: [`docs/scenario-format.md`](docs/scenario-format.md).
 Notes on Forge's API: [`docs/forge-api-notes.md`](docs/forge-api-notes.md).
 

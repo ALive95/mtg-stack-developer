@@ -1,0 +1,241 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Mana Leak, the controller pays",
+  "engine": "forge@07d4f918",
+  "status": "resolved",
+  "assumptions": [],
+  "warnings": [],
+  "answers": [
+    {
+      "index": 0,
+      "kind": "pay {3}?",
+      "player": "A",
+      "answer": "yes",
+      "values": [
+        "yes"
+      ]
+    }
+  ],
+  "aiDecisions": [],
+  "timeline": [
+    {
+      "action": "actions[0]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "bolt",
+          "name": "Lightning Bolt",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Lightning Bolt [bolt] deals 3 damage to B.",
+          "targets": [
+            "B"
+          ]
+        }
+      ]
+    },
+    {
+      "action": "actions[1]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "mana-leak",
+          "name": "Mana Leak",
+          "kind": "spell",
+          "controller": "B",
+          "text": "Counter Lightning Bolt [bolt] unless its controller pays {3}.",
+          "targets": [
+            "Lightning Bolt [bolt]"
+          ]
+        },
+        {
+          "position": 2,
+          "source": "bolt",
+          "name": "Lightning Bolt",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Lightning Bolt [bolt] deals 3 damage to B.",
+          "targets": [
+            "B"
+          ]
+        }
+      ]
+    }
+  ],
+  "stackBeforeResolving": [
+    {
+      "position": 1,
+      "source": "mana-leak",
+      "name": "Mana Leak",
+      "kind": "spell",
+      "controller": "B",
+      "text": "Counter Lightning Bolt [bolt] unless its controller pays {3}.",
+      "targets": [
+        "Lightning Bolt [bolt]"
+      ]
+    },
+    {
+      "position": 2,
+      "source": "bolt",
+      "name": "Lightning Bolt",
+      "kind": "spell",
+      "controller": "A",
+      "text": "Lightning Bolt [bolt] deals 3 damage to B.",
+      "targets": [
+        "B"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "resolved": "Mana Leak [mana-leak]: Counter Lightning Bolt [bolt] unless its controller pays {3}.",
+      "source": "mana-leak",
+      "name": "Mana Leak",
+      "outcome": "resolved",
+      "stackAfter": [
+        {
+          "position": 1,
+          "source": "bolt",
+          "name": "Lightning Bolt",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Lightning Bolt [bolt] deals 3 damage to B.",
+          "targets": [
+            "B"
+          ]
+        }
+      ],
+      "changes": {
+        "life": {},
+        "moved": [
+          {
+            "id": "mana-leak",
+            "name": "Mana Leak",
+            "from": "stack",
+            "to": "B's graveyard"
+          }
+        ],
+        "created": []
+      }
+    },
+    {
+      "step": 2,
+      "resolved": "Lightning Bolt [bolt]: Lightning Bolt [bolt] deals 3 damage to B.",
+      "source": "bolt",
+      "name": "Lightning Bolt",
+      "outcome": "resolved",
+      "stackAfter": [],
+      "changes": {
+        "life": {
+          "B": -3
+        },
+        "moved": [
+          {
+            "id": "bolt",
+            "name": "Lightning Bolt",
+            "from": "stack",
+            "to": "A's graveyard"
+          }
+        ],
+        "created": []
+      }
+    }
+  ],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [
+          {
+            "id": "bolt",
+            "name": "Lightning Bolt"
+          }
+        ],
+        "exile": [],
+        "librarySize": 40
+      },
+      "B": {
+        "life": 17,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [
+          {
+            "id": "mana-leak",
+            "name": "Mana Leak"
+          }
+        ],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": true
+  },
+  "changes": {
+    "life": {
+      "B": -3
+    },
+    "moved": [
+      {
+        "id": "bolt",
+        "name": "Lightning Bolt",
+        "from": "stack",
+        "to": "A's graveyard"
+      },
+      {
+        "id": "mana-leak",
+        "name": "Mana Leak",
+        "from": "stack",
+        "to": "B's graveyard"
+      }
+    ],
+    "created": []
+  },
+  "log": [
+    "STACK_ADD: A cast Lightning Bolt targeting [B]",
+    "STACK_ADD: B cast Mana Leak targeting [Lightning Bolt deals 3 damage to any target.]",
+    "STACK_RESOLVE: Counter Lightning Bolt [bolt] unless its controller pays {3}.",
+    "DAMAGE: Lightning Bolt [bolt] deals 3 non-combat damage to B.",
+    "LIFE: Life: B 20 > 17",
+    "STACK_RESOLVE: Lightning Bolt [bolt] deals 3 damage to B."
+  ],
+  "events": [
+    "CardChangeZone Lightning Bolt (81) : [None] -> [Stack]",
+    "SpellAbilityCast A cast Lightning Bolt deals 3 damage to any target.",
+    "CardChangeZone Mana Leak (82) : [None] -> [Stack]",
+    "SpellAbilityCast B cast Counter target spell unless its controller pays {3}.",
+    "SpellResolved Stack resolved Counter target spell unless its controller pays {3}.",
+    "CardChangeZone Mana Leak (82) : [Stack] -> [Graveyard]",
+    "SpellRemovedFromStack Stack removed Counter target spell unless its controller pays {3}.",
+    "PlayerDamaged B took 3 damage from Lightning Bolt (81)",
+    "PlayerLivesChanged B's lives changed: 20 -> 17",
+    "SpellResolved Stack resolved Lightning Bolt deals 3 damage to any target.",
+    "CardChangeZone Lightning Bolt (81) : [Stack] -> [Graveyard]",
+    "SpellRemovedFromStack Stack removed Lightning Bolt deals 3 damage to any target."
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "resolved",
+        "actual": "resolved"
+      },
+      {
+        "what": "life of B",
+        "ok": true,
+        "expected": 17,
+        "actual": 17
+      },
+      {
+        "what": "number of answers",
+        "ok": true,
+        "expected": 1,
+        "actual": 1
+      }
+    ]
+  }
+}

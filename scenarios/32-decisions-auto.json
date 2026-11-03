@@ -1,0 +1,12 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Decisions left to the AI (options.decisions = auto)",
+  "description": "Same board as 26, but the AI orders the triggers and the result lists its choice.",
+  "players": [
+    { "id": "A", "battlefield": [ { "id": "pyro", "card": "Young Pyromancer" }, { "id": "gutter", "card": "Guttersnipe" } ] },
+    { "id": "B" }
+  ],
+  "actions": [ { "player": "A", "cast": "Lightning Bolt", "targets": ["B"] } ],
+  "options": { "decisions": "auto" },
+  "expect": { "status": "resolved", "life": { "B": 15 }, "aiDecisions": 1, "answers": 0 }
+}

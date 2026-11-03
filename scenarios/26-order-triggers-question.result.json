@@ -1,0 +1,124 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Two different triggers: the run asks for their order",
+  "engine": "forge@07d4f918",
+  "status": "needs_input",
+  "question": {
+    "index": 0,
+    "player": "A",
+    "kind": "order triggers",
+    "prompt": "Order your triggers: the first goes on the stack first, the last ends on top (resolves first)",
+    "options": [
+      {
+        "value": "1",
+        "label": "trigger of Young Pyromancer [pyro]: Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token."
+      },
+      {
+        "value": "2",
+        "label": "trigger of Guttersnipe [gutter]: Whenever you cast an instant or sorcery spell, Guttersnipe deals 2 damage to each opponent."
+      }
+    ],
+    "order": true,
+    "default": [
+      "2",
+      "1"
+    ],
+    "howToAnswer": "add to \"choices\" the list of all option values in the order you want"
+  },
+  "stackNow": [
+    {
+      "position": 1,
+      "source": "lightning-bolt",
+      "name": "Lightning Bolt",
+      "kind": "spell",
+      "controller": "A",
+      "text": "Lightning Bolt [lightning-bolt] deals 3 damage to B.",
+      "targets": [
+        "B"
+      ]
+    }
+  ],
+  "problems": [
+    {
+      "path": "choices[0]",
+      "message": "A: Order your triggers: the first goes on the stack first, the last ends on top (resolves first)"
+    }
+  ],
+  "assumptions": [],
+  "warnings": [],
+  "answers": [],
+  "aiDecisions": [],
+  "timeline": [],
+  "stackBeforeResolving": [],
+  "steps": [],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [
+          {
+            "id": "gutter",
+            "name": "Guttersnipe",
+            "power": 2,
+            "toughness": 2
+          },
+          {
+            "id": "pyro",
+            "name": "Young Pyromancer",
+            "power": 2,
+            "toughness": 1
+          }
+        ],
+        "hand": [],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      },
+      "B": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": false
+  },
+  "changes": {
+    "life": {},
+    "moved": [
+      {
+        "id": "lightning-bolt",
+        "name": "Lightning Bolt",
+        "from": "A's hand",
+        "to": "stack"
+      }
+    ],
+    "created": []
+  },
+  "log": [
+    "STACK_ADD: A cast Lightning Bolt targeting [B]"
+  ],
+  "events": [
+    "CardChangeZone Lightning Bolt (83) : [Hand] -> [Stack]",
+    "SpellAbilityCast A cast Lightning Bolt deals 3 damage to any target."
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "needs_input",
+        "actual": "needs_input"
+      },
+      {
+        "what": "question asked",
+        "ok": true,
+        "expected": "order triggers",
+        "actual": "order triggers"
+      }
+    ]
+  }
+}

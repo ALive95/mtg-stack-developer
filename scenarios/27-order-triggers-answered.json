@@ -1,0 +1,18 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Two different triggers, ordered by the answer",
+  "description": "Same as 26, answered: the Pyromancer trigger goes on the stack first, Guttersnipe's on top.",
+  "players": [
+    { "id": "A", "battlefield": [ { "id": "pyro", "card": "Young Pyromancer" }, { "id": "gutter", "card": "Guttersnipe" } ] },
+    { "id": "B" }
+  ],
+  "actions": [ { "player": "A", "cast": "Lightning Bolt", "targets": ["B"] } ],
+  "choices": [ ["pyro", "gutter"] ],
+  "expect": {
+    "status": "resolved",
+    "stack": ["Guttersnipe", "Young Pyromancer", "Lightning Bolt"],
+    "life": { "B": 15 },
+    "answers": 1,
+    "aiDecisions": 0
+  }
+}

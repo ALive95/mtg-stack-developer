@@ -241,13 +241,38 @@ public final class ScenarioParser {
             problem("actions", "required");
         }
 
-        Options options = new Options(false, true);
+        Options options = new Options(false, true, true);
         final JsonElement optEl = root.get("options");
         if (optEl != null) {
             final JsonObject o = object(optEl, "options");
             if (o != null) {
-                onlyKeys(o, "options", Set.of("strict", "checkTiming"));
-                options = new Options(bool(o, "strict", "options", false), bool(o, "checkTiming", "options", true));
+                onlyKeys(o, "options", Set.of("strict", "checkTiming", "decisions"));
+                final String d = str(o, "decisions", "options", false);
+                if (d != null && !d.equals("ask") && !d.equals("auto")) {
+                    problem("options.decisions", "\"ask\" (questions, the default) or \"auto\" (the AI decides)");
+                }
+                options = new Options(bool(o, "strict", "options", false), bool(o, "checkTiming", "options", true),
+                        !"auto".equals(d));
+            }
+        }
+
+        // answers to the questions asked during resolution, in order
+        final List<JsonElement> choices = new ArrayList<>();
+        final JsonArray ca = array(root, "choices", "");
+        if (ca != null) {
+            for (int i = 0; i < ca.size(); i++) {
+                final JsonElement c = ca.get(i);
+                boolean ok = c.isJsonPrimitive();
+                if (c.isJsonArray()) {
+                    ok = true;
+                    for (final JsonElement x : c.getAsJsonArray()) {
+                        ok &= x.isJsonPrimitive();
+                    }
+                }
+                if (!ok) {
+                    problem(at("choices", i), "expected a value (\"yes\", 2, \"bears\", \"default\") or a list of values");
+                }
+                choices.add(c);
             }
         }
 
@@ -257,11 +282,11 @@ public final class ScenarioParser {
             expect = object(exEl, "expect");
             if (expect != null) {
                 onlyKeys(expect, "expect", Set.of("status", "life", "battlefield", "hand", "graveyard", "exile",
-                        "stack", "fizzled", "countered", "warnings", "assumptions", "aiDecisions"));
+                        "stack", "fizzled", "countered", "warnings", "assumptions", "aiDecisions", "question", "answers"));
             }
         }
 
-        final Scenario s = new Scenario(format, name, seed, active, phase, players, prelude, actions, options, expect);
+        final Scenario s = new Scenario(format, name, seed, active, phase, players, prelude, actions, options, choices, expect);
         crossCheck(s);
         return s;
     }

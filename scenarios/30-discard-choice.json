@@ -1,0 +1,19 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Kolaghan's Command: B chooses what to discard",
+  "description": "B has two different cards in hand; the answer picks the Island.",
+  "players": [
+    { "id": "A" },
+    { "id": "B", "hand": [ { "id": "island", "card": "Island" }, { "id": "bolt", "card": "Lightning Bolt" } ],
+      "battlefield": [ { "id": "bears", "card": "Grizzly Bears" } ] }
+  ],
+  "actions": [
+    { "put": "Kolaghan's Command", "player": "A", "modes": ["discards", "2 damage"], "targets": [["B"], ["bears"]] }
+  ],
+  "choices": [ "island" ],
+  "expect": {
+    "status": "resolved",
+    "graveyard": { "B": ["Grizzly Bears", "Island"] },
+    "hand": { "B": ["Lightning Bolt"] }
+  }
+}
