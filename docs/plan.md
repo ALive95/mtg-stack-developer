@@ -205,6 +205,8 @@ Done early because it is the second biggest risk.
 - [ ] `incomplete_information` when an effect touches unknown hidden zones (library, hand).
 
 ### Phase 5 — Android UI (≈ 3–4 weeks)
+*UI direction (4 Nov 2026, from the user): the main screen is a visual stack of real card images (Scryfall). A search bar at the bottom finds a card and lists everything from it that can go on the stack (the spell itself, each activated ability, each trigger; mana abilities shown but not addable). Tapping one puts the card on top of the stack, just above the search bar. Cards are dragged up and down to reorder. Mockup: the "Stack Resolver screens" design canvas.*
+
 - [ ] Card search over the local Forge card DB (offline). Images optional via the Scryfall API, cached, never bundled. A found card can go on the stack as its spell (or a face), any activated ability, or any triggered ability (`Abilities` already lists them).
 - [ ] Battlefield editor for players A/B: add cards, set tapped/counters/damage.
 - [ ] Action timeline: "A casts X targeting Y", with a target picker by tapping cards/players/stack items.
