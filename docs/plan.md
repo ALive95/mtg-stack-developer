@@ -249,3 +249,10 @@ Done early because it is the second biggest risk.
 - JVM check with the same trimmed resources: lazy load 3.0 s / 111 MB, eager 5.4 s / 318 MB, all scenarios pass.
 - Versions: Gradle 8.14.3 (wrapper), AGP 8.12.0, Kotlin 2.2.10, Compose BOM 2025.08.00, compileSdk/targetSdk 36, minSdk 26.
 - Next: first build in Android Studio on the emulator (`docs/android-spike.md`).
+
+**3 Nov 2026 — Phase 2 done: GO.** (details in `docs/android-spike.md`)
+- First Android build on the emulator (Pixel 3a, API 34). All three scenarios pass and are deterministic. APK 26 MB (release), heap < 75 MB.
+- Card database load: 239 s at first (Forge's "lazy" mode parsed all 34k scripts) → fixed with a prebuilt card name index (small Forge patch kept as an overlay, `forge-engine/OVERLAY.md`, to be proposed upstream). Release + AOT-compiled: 5.8 s total, 85% of it Forge's editions. Scenarios 0.05–0.3 s.
+- Mitigations for startup, for Phase 5: load in the background at app start, ship a Baseline Profile, precompute editions only if still needed.
+- Lessons: debug builds are ~15× slower than release for this code; Windows Git checks out CRLF (overlay check ignores line endings); `git status` over the desktop link is slow because of the Forge submodule (`submodule.forge.ignore=all` set locally).
+- Still to check: API 26–28 emulator, a real phone.

@@ -77,3 +77,35 @@ APK 46 MB (was 30 MB), unpack 13.5 s, heap 51 MB of 576 MB, all scenarios pass, 
 The emulator/JVM ratio is far larger for the string-heavy startup steps than for the rest, which
 points at the debuggable build (ART runs debuggable apps with most optimizations off). Next: the
 same measurement with a release build (`release` variant, signed with the debug key for local use).
+
+**Runs 3–4 (3 Nov 2026, same emulator): release build, then release build fully AOT-compiled**
+(`adb shell cmd package compile -m speed -f stackresolver.app.spike`, which approximates a Play
+install with a cloud/baseline profile)
+
+| Measured | Debug (run 2) | Release | Release + AOT | Target |
+|---|---|---|---|---|
+| APK size | 46 MB | 26 MB | 26 MB | < 150 MB ✅ |
+| Unpack resources (first launch) | 13.5 s | 11.9 s | 1.2 s | one-off |
+| Language + types | 1.5 s | 0.18 s | 0.07 s | |
+| Card index (prebuilt) | 20.0 s | 2.6 s | 0.77 s | |
+| Editions + tokens | 69.1 s | 9.3 s | 4.98 s | |
+| **Card database load** | 90.8 s | 12.1 s | **5.8 s** | < 5 s (close) |
+| Scenarios, warm | 0.13–2.2 s | 0.13–0.64 s | **0.05–0.30 s** | < 1 s ✅ |
+| Heap | 51 MB | 56 MB | 47–71 MB of 576 MB | ✅ |
+
+All scenarios pass and are deterministic in every build.
+
+### Phase 2 verdict: GO
+
+The Forge engine runs on Android with correct, deterministic results, a 26 MB APK and modest
+memory. The only target missed is startup (5.8 s vs 5 s, compiled), and it has known fixes:
+
+1. **Load in the background** at app start: the UI is usable immediately, and the card database
+   is ready before the user has finished entering a scenario (Phase 5).
+2. **Baseline Profile** (Android's standard mechanism): ships the compiled-code profile with the
+   app, so first launches after install run at "Release + AOT" speed, not "Release".
+3. If still needed: precompute Forge's editions (100k card printings in 686 files, now ~85% of
+   startup) at build time, like the card name index.
+
+Still to check later: an older Android version (API 26–28 emulator) for missing Java APIs, and a
+real mid-range phone.
