@@ -1,0 +1,173 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Bonecrusher Giant: cast Stomp (adventure)",
+  "engine": "forge@07d4f918",
+  "status": "resolved",
+  "assumptions": [],
+  "warnings": [],
+  "aiDecisions": [],
+  "timeline": [
+    {
+      "action": "actions[0]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "stomp",
+          "name": "Stomp",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Damage can't be prevented this turn. Stomp deals 2 damage to any target. Stomp [stomp] deals 2 damage to B.",
+          "targets": [
+            "B"
+          ]
+        }
+      ]
+    }
+  ],
+  "stackBeforeResolving": [
+    {
+      "position": 1,
+      "source": "stomp",
+      "name": "Stomp",
+      "kind": "spell",
+      "controller": "A",
+      "text": "Damage can't be prevented this turn. Stomp deals 2 damage to any target. Stomp [stomp] deals 2 damage to B.",
+      "targets": [
+        "B"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "resolved": "Stomp [stomp]: Damage can't be prevented this turn. Stomp deals 2 damage to any target. Stomp [stomp] deals 2 damage to B.",
+      "source": "stomp",
+      "name": "Stomp",
+      "outcome": "resolved",
+      "stackAfter": [],
+      "changes": {
+        "life": {
+          "B": -2
+        },
+        "moved": [
+          {
+            "id": "stomp",
+            "name": "Bonecrusher Giant",
+            "from": "stack",
+            "to": "A's exile"
+          }
+        ],
+        "created": [
+          {
+            "id": "stomp-81-s-adventure",
+            "name": "Stomp (81)'s Adventure",
+            "to": "A's command"
+          },
+          {
+            "id": "stomp-81-s-effect",
+            "name": "Stomp (81)'s Effect",
+            "to": "A's command"
+          }
+        ]
+      }
+    }
+  ],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [],
+        "exile": [
+          {
+            "id": "stomp",
+            "name": "Bonecrusher Giant"
+          }
+        ],
+        "librarySize": 40
+      },
+      "B": {
+        "life": 18,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": true
+  },
+  "changes": {
+    "life": {
+      "B": -2
+    },
+    "moved": [
+      {
+        "id": "stomp",
+        "name": "Bonecrusher Giant",
+        "from": "A's hand",
+        "to": "A's exile"
+      }
+    ],
+    "created": [
+      {
+        "id": "stomp-81-s-adventure",
+        "name": "Stomp (81)'s Adventure",
+        "to": "A's command"
+      },
+      {
+        "id": "stomp-81-s-effect",
+        "name": "Stomp (81)'s Effect",
+        "to": "A's command"
+      }
+    ]
+  },
+  "log": [
+    "STACK_ADD: A cast Stomp",
+    "DAMAGE: Stomp (81) deals 2 non-combat damage to B.",
+    "LIFE: Life: B 20 > 18",
+    "STACK_RESOLVE: Damage can't be prevented this turn. Stomp deals 2 damage to any target. Stomp (81) deals 2 damage to B.",
+    "EFFECT_REPLACED: Adventure"
+  ],
+  "events": [
+    "CardChangeZone Stomp (81) : [Hand] -> [Stack]",
+    "SpellAbilityCast A cast Damage can't be prevented this turn. Stomp deals 2 damage to any target. ",
+    "CardChangeZone Stomp (81)'s Effect (82) : [null] -> [Command]",
+    "PlayerDamaged B took 2 damage from Stomp (81)",
+    "PlayerLivesChanged B's lives changed: 20 -> 18",
+    "SpellResolved Stack resolved Damage can't be prevented this turn. Stomp deals 2 damage to any target. ",
+    "SpellRemovedFromStack Stack removed Damage can't be prevented this turn. Stomp deals 2 damage to any target. ",
+    "CardChangeZone Stomp (81) : [Stack] -> [Exile]",
+    "CardChangeZone Stomp (81)'s Adventure (83) : [null] -> [Command]",
+    "AddLog GameEventAddLog[type=EFFECT_REPLACED, message=Adventure, sourceCard=null]",
+    "SpellRemovedFromStack Stack removed Damage can't be prevented this turn. Stomp deals 2 damage to any target. "
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "resolved",
+        "actual": "resolved"
+      },
+      {
+        "what": "life of B",
+        "ok": true,
+        "expected": 18,
+        "actual": 18
+      },
+      {
+        "what": "exile of A",
+        "ok": true,
+        "expected": [
+          "Bonecrusher Giant"
+        ],
+        "actual": [
+          "Bonecrusher Giant"
+        ]
+      }
+    ]
+  }
+}

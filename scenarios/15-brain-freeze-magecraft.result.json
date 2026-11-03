@@ -1,0 +1,279 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Brain Freeze with an unspecified target, magecraft",
+  "engine": "forge@07d4f918",
+  "status": "resolved",
+  "assumptions": [
+    "Brain Freeze [brain-freeze]: target not specified, B chosen as the unspecified player",
+    "3 unknown card(s) went to B's graveyard; assumed their identity does not matter"
+  ],
+  "warnings": [],
+  "aiDecisions": [],
+  "timeline": [
+    {
+      "action": "actions[0]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "emeritus",
+          "name": "Archmage Emeritus",
+          "kind": "trigger",
+          "controller": "A",
+          "text": "Magecraft — Whenever you cast or copy an instant or sorcery spell, draw a card."
+        },
+        {
+          "position": 2,
+          "source": "brain-freeze",
+          "name": "Brain Freeze",
+          "kind": "trigger",
+          "controller": "A",
+          "text": "Storm (When you cast this spell, copy it for each other spell that was cast before it this turn. You may choose new targets for the copies.)"
+        },
+        {
+          "position": 3,
+          "source": "brain-freeze",
+          "name": "Brain Freeze",
+          "kind": "spell",
+          "controller": "A",
+          "text": "B mills three cards.",
+          "targets": [
+            "B"
+          ]
+        }
+      ]
+    }
+  ],
+  "stackBeforeResolving": [
+    {
+      "position": 1,
+      "source": "emeritus",
+      "name": "Archmage Emeritus",
+      "kind": "trigger",
+      "controller": "A",
+      "text": "Magecraft — Whenever you cast or copy an instant or sorcery spell, draw a card."
+    },
+    {
+      "position": 2,
+      "source": "brain-freeze",
+      "name": "Brain Freeze",
+      "kind": "trigger",
+      "controller": "A",
+      "text": "Storm (When you cast this spell, copy it for each other spell that was cast before it this turn. You may choose new targets for the copies.)"
+    },
+    {
+      "position": 3,
+      "source": "brain-freeze",
+      "name": "Brain Freeze",
+      "kind": "spell",
+      "controller": "A",
+      "text": "B mills three cards.",
+      "targets": [
+        "B"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "resolved": "trigger of Archmage Emeritus [emeritus]: Magecraft — Whenever you cast or copy an instant or sorcery spell, draw a card.",
+      "source": "emeritus",
+      "name": "Archmage Emeritus",
+      "outcome": "resolved",
+      "stackAfter": [
+        {
+          "position": 1,
+          "source": "brain-freeze",
+          "name": "Brain Freeze",
+          "kind": "trigger",
+          "controller": "A",
+          "text": "Storm (When you cast this spell, copy it for each other spell that was cast before it this turn. You may choose new targets for the copies.)"
+        },
+        {
+          "position": 2,
+          "source": "brain-freeze",
+          "name": "Brain Freeze",
+          "kind": "spell",
+          "controller": "A",
+          "text": "B mills three cards.",
+          "targets": [
+            "B"
+          ]
+        }
+      ],
+      "changes": {
+        "life": {},
+        "moved": [
+          {
+            "name": "1 unknown card",
+            "count": 1,
+            "from": "A's library",
+            "to": "A's hand"
+          }
+        ],
+        "created": []
+      }
+    },
+    {
+      "step": 2,
+      "resolved": "trigger of Brain Freeze [brain-freeze]: Storm (When you cast this spell, copy it for each other spell that was cast before it this turn. You may choose new targets for the copies.)",
+      "source": "brain-freeze",
+      "name": "Brain Freeze",
+      "outcome": "resolved",
+      "stackAfter": [
+        {
+          "position": 1,
+          "source": "brain-freeze",
+          "name": "Brain Freeze",
+          "kind": "spell",
+          "controller": "A",
+          "text": "B mills three cards.",
+          "targets": [
+            "B"
+          ]
+        }
+      ],
+      "changes": {
+        "life": {},
+        "moved": [],
+        "created": []
+      }
+    },
+    {
+      "step": 3,
+      "resolved": "Brain Freeze [brain-freeze]: B mills three cards.",
+      "source": "brain-freeze",
+      "name": "Brain Freeze",
+      "outcome": "resolved",
+      "stackAfter": [],
+      "changes": {
+        "life": {},
+        "moved": [
+          {
+            "id": "brain-freeze",
+            "name": "Brain Freeze",
+            "from": "stack",
+            "to": "A's graveyard"
+          },
+          {
+            "name": "3 unknown cards",
+            "count": 3,
+            "from": "B's library",
+            "to": "B's graveyard"
+          }
+        ],
+        "created": []
+      }
+    }
+  ],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [
+          {
+            "id": "emeritus",
+            "name": "Archmage Emeritus",
+            "power": 2,
+            "toughness": 2
+          }
+        ],
+        "hand": [],
+        "handUnknown": 1,
+        "graveyard": [
+          {
+            "id": "brain-freeze",
+            "name": "Brain Freeze"
+          }
+        ],
+        "exile": [],
+        "librarySize": 39
+      },
+      "B": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [],
+        "graveyardUnknown": 3,
+        "exile": [],
+        "librarySize": 37
+      }
+    },
+    "stackEmpty": true
+  },
+  "changes": {
+    "life": {},
+    "moved": [
+      {
+        "id": "brain-freeze",
+        "name": "Brain Freeze",
+        "from": "A's hand",
+        "to": "A's graveyard"
+      },
+      {
+        "name": "1 unknown card",
+        "count": 1,
+        "from": "A's library",
+        "to": "A's hand"
+      },
+      {
+        "name": "3 unknown cards",
+        "count": 3,
+        "from": "B's library",
+        "to": "B's graveyard"
+      }
+    ],
+    "created": []
+  },
+  "log": [
+    "STACK_ADD: A cast Brain Freeze targeting [B]",
+    "STACK_ADD: A triggered Brain Freeze",
+    "STACK_ADD: A triggered Archmage Emeritus",
+    "STACK_RESOLVE: Magecraft — Whenever you cast or copy an instant or sorcery spell, draw a card.",
+    "STACK_RESOLVE: Storm (When you cast this spell, copy it for each other spell that was cast before it this turn. You may choose new targets for the copies.)",
+    "ZONE_CHANGE: B milled Unknown Card [unknown#42], Unknown Card [unknown#43] and Unknown Card [unknown#44].",
+    "STACK_RESOLVE: B mills three cards."
+  ],
+  "events": [
+    "CardChangeZone Brain Freeze (82) : [Hand] -> [Stack]",
+    "SpellAbilityCast A cast Target player mills three cards.",
+    "SpellAbilityCast A triggered Storm (When you cast this spell, copy it for each other spell that was cast before it this turn. You may choose new targets for the copies.) [Card: Brain Freeze (82), Activator: A, SpellAbility: Target player mills three cards.]",
+    "SpellAbilityCast A triggered Magecraft — Whenever you cast or copy an instant or sorcery spell, draw a card. [Card: Brain Freeze (82), Activator: A, SpellAbility: Target player mills three cards.]",
+    "CardChangeZone Unknown Card (2) : [Library] -> [Hand]",
+    "SpellResolved Stack resolved Magecraft — Whenever you cast or copy an instant or sorcery spell, draw a card. [Card: Brain Freeze (82), Activator: A, SpellAbility: Target player mills three cards.]",
+    "SpellRemovedFromStack Stack removed Magecraft — Whenever you cast or copy an instant or sorcery spell, draw a card. [Card: Brain Freeze (82), Activator: A, SpellAbility: Target player mills three cards.]",
+    "SpellResolved Stack resolved Storm (When you cast this spell, copy it for each other spell that was cast before it this turn. You may choose new targets for the copies.) [Card: Brain Freeze (82), Activator: A, SpellAbility: Target player mills three cards.]",
+    "SpellRemovedFromStack Stack removed Storm (When you cast this spell, copy it for each other spell that was cast before it this turn. You may choose new targets for the copies.) [Card: Brain Freeze (82), Activator: A, SpellAbility: Target player mills three cards.]",
+    "CardChangeZone Unknown Card (42) : [Library] -> [Graveyard]",
+    "CardChangeZone Unknown Card (43) : [Library] -> [Graveyard]",
+    "CardChangeZone Unknown Card (44) : [Library] -> [Graveyard]",
+    "AddLog GameEventAddLog[type=ZONE_CHANGE, message=B milled Unknown Card (42), Unknown Card (43) and Unknown Card (44)., sourceCard=null]",
+    "SpellResolved Stack resolved Target player mills three cards.",
+    "CardChangeZone Brain Freeze (82) : [Stack] -> [Graveyard]",
+    "SpellRemovedFromStack Stack removed Target player mills three cards."
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "resolved",
+        "actual": "resolved"
+      },
+      {
+        "what": "stack before resolving (top first)",
+        "ok": true,
+        "expected": [
+          "Archmage Emeritus",
+          "Brain Freeze",
+          "Brain Freeze"
+        ],
+        "actual": [
+          "Archmage Emeritus",
+          "Brain Freeze",
+          "Brain Freeze"
+        ]
+      }
+    ]
+  }
+}

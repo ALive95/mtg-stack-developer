@@ -1,0 +1,22 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Board mode: Deadly Dispute sacrificing Doomed Traveler, with Academy Manufactor and Reckless Fireweaver",
+  "description": "The death trigger goes above Deadly Dispute; Dispute's Treasure becomes Treasure, Clue and Food; each artifact makes Fireweaver trigger.",
+  "players": [
+    { "id": "A", "battlefield": [
+      { "id": "manufactor", "card": "Academy Manufactor" },
+      { "id": "traveler", "card": "Doomed Traveler" },
+      { "id": "fireweaver", "card": "Reckless Fireweaver" } ] },
+    { "id": "B" }
+  ],
+  "actions": [
+    { "id": "dispute", "player": "A", "cast": "Deadly Dispute", "costs": { "sacrifice": ["traveler"] } }
+  ],
+  "expect": {
+    "status": "resolved",
+    "stack": ["Doomed Traveler", "Deadly Dispute"],
+    "battlefield": { "A": ["Academy Manufactor", "Reckless Fireweaver", "Spirit Token", "Treasure Token", "Clue Token", "Food Token"] },
+    "graveyard": { "A": ["Doomed Traveler", "Deadly Dispute"] },
+    "life": { "B": 17 }
+  }
+}

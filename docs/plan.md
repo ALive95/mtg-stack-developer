@@ -1,6 +1,6 @@
 # Magic Stack Resolver — Implementation Plan
 
-*Version 2.1 — 2 November 2026 (Phase 0–1 done, see section 11). Based on the idea document of 23 October 2026, now targeting **Android**, with a **public release on Google Play** as the goal.*
+*Version 2.4 — 3 November 2026 (Phase 0–3 done, stack mode added; see section 11). Based on the idea document of 23 October 2026, now targeting **Android**, with a **public release on Google Play** as the goal.*
 
 ## 1. Goal (unchanged)
 
@@ -105,7 +105,7 @@ Also a `:resolver-cli` (JVM) module: `resolve scenario.json > result.json`, used
 
 ### Key design decisions
 
-1. **Action sequence is the internal model** (mode B of the original doc). The UI may offer a "stack editor", but it is translated into an ordered list of casts/activations. Triggers are never created by hand.
+1. **The stack is the input** *(revised 3 Nov 2026)*. The app is a stack, not a game board: the user puts spells, activated abilities and triggered abilities directly on the stack ("stack mode", `put`), all costs already paid, sources not necessarily on the board, triggers entered by hand. The board is optional, for seeing the full outcome (permanents that react during resolution). "Board mode" (`cast`/`activate`, replaying casts so Forge adds the triggers) stays available. Later: when a spell is added in stack mode with a board, the app *suggests* the triggers a real cast would cause, one tap to add (option 3, not built yet).
 2. **The engine thread blocks, the UI never does.** Forge's loop runs on a dedicated thread; when `ScriptedController` needs a decision not provided by the scenario, it publishes a `NeedsInput(choiceSpec)` and waits on a queue; the UI answers through `answer()`.
 3. **Explicit choices only.** The AI is never allowed to make a meaningful choice silently. Allowed defaults: "pass priority", "no responses", "yes to may-abilities only if scenario says so". Everything else becomes `NEEDS_INPUT`, and every answer is recorded in the scenario so runs are reproducible.
 4. **Deterministic RNG**: seed stored in the scenario and in the result.
@@ -167,25 +167,48 @@ Done early because it is the second biggest risk.
 **Targets:** card DB ready < 5 s, scenario resolved < 1 s, APK < 150 MB. If startup is too slow: load only the cards in the scenario, or pre-index.
 
 ### Phase 3 — Scenario format and CLI (≈ 1–2 weeks)
-- [ ] JSON schema (versioned) + validator with clear error messages.
-- [ ] `ScenarioLoader`: players, life, zones, per-card state, phase/active player, tokens.
-- [ ] Card lookup: name + optional set code; handle split/MDFC/adventure faces.
-- [ ] `ActionPlayer`: `cast`, `activate` (by ability index or description), targets referencing instances, players, or earlier actions; modes, X, kicker/alternative costs.
-- [ ] `resolver-cli` and a first set of ~10 golden scenarios in `scenarios/`.
+
+**Design principles (agreed 3 Nov 2026):**
+
+- **The user describes the stack, not the mana.** The action list is the order in which things were put on the stack; Forge adds the triggers in between. Spells and abilities are cast through Forge's "without paying its mana cost" path (`SpellAbility.copyWithNoManaCost()`, the one cascade uses), which still counts as casting, so cast triggers (Young Pyromancer, magecraft) fire. No lands are needed unless they matter to the scenario.
+- **Ask only what matters, always with a default.** Three kinds of input:
+
+| When | Examples | Default |
+|---|---|---|
+| When a card is added, required | modes, X (asked as soon as a card with X in its cost is added) | none |
+| When a card is added, usually given | targets | generic "target creature/permanent" or "target player" when the target does not matter (e.g. Brain Freeze when counting magecraft triggers) |
+| When a card is added, optional | kicker and other optional costs, Sunburst/Converge/Adamant colours, the object paid for a non-mana cost | not kicked; cost paid with "something unspecified" |
+| During resolution (Phase 4) | trigger order, may-abilities, "counter unless pays" (Mana Leak), choose card/colour | asked when it comes up, with a "use default" button |
+
+- **Costs were paid before the described stack.** Non-mana costs default to paid, with nothing left behind (if the sacrifice had caused a death trigger, it would already be on the stack). The app asks only when the card's script refers to the paid object (`Sacrificed$`, `Discarded$`, `Exiled$`, …: Fling yes, Deadly Dispute no) or when the user wants to name it; a named object makes Forge generate its own triggers (e.g. a death trigger above Deadly Dispute).
+- **Generic targets:** "target player" = the caster's opponent; "target creature/permanent" = a blank placeholder with no abilities, controlled by the opponent, added only to be targeted (always a legal target). If the placeholder ends up mattering (it dies and causes a trigger, something counts it), the result warns that it may depend on the real target.
+- **Every answer is recorded as `given` or `defaulted`**, and the result lists the assumptions ("Assumed: the sacrificed permanent had no relevant abilities").
+
+**Tasks:**
+
+- [x] Versioned JSON format (`stack-scenario/1`): players, `turn`, `prelude`, `actions`, `choices`, `expect`. It is also the save, share and bug-report format, so it already carries Phase 4's `choices`. *(`choices` is accepted but not used yet. Reference: `docs/scenario-format.md`.)*
+- [x] Hand-written validator over gson, errors with a JSON path (`actions[1].targets[0]: unknown instance "bolt2"`), in three layers: structure → meaning (ids unique, references resolve, cards exist) → engine legality (`invalid_scenario` with Forge's reason). Unknown fields get "did you mean". *(Still to do: `scenario.schema.json` for editors and the Kotlin side.)*
+- [x] `ScenarioLoader`: players, life, zones, per-card state (tapped, counters, damage, summoningSick, attachedTo, faceDown, transformed, controller ≠ owner), phase/active player, tokens. Unknown library/hand slots filled with a blank "Unknown Card" (default library: 40 of them). One that reaches the battlefield or the stack → `incomplete_information`; one milled or discarded → an assumption.
+- [x] Prelude: actions run and resolved before the scenario, log hidden, for history that is hard to model as state (storm count, "a creature died this turn", a pump spell that already resolved).
+- [x] Card lookup: case- and accent-insensitive, "did you mean" suggestions from the card name index (overlay adds `getLookupKeys()`). One `face` field for all multi-face cards: a face name, or `front`/`back`/`adventure`/`left`/`right`. *(Set code not supported yet; printing only.)*
+- [x] `ActionPlayer`: free cast/activate (a copy of the spell ability with the mana removed from its cost, cast through our own version of Forge's AI cast path); ability chosen by text fragment or index (errors list the abilities); targets as instance ids, card names, players, `@actionId`, `stack:pyro1` / `stack:1`, or generic `?`, `?player`, `?creature`, …; X, modes, kicker, alternative costs (`alt`); non-mana costs per `CostPolicy`; `{"resolve": n}` steps. *(Not yet: multikicker, damage divided among several targets, Sunburst/Converge/Adamant inputs, buyback/entwine as options. Answers are not yet marked given/defaulted one by one: defaults are listed in `assumptions`.)*
+- [x] Thin logging subclass of `PlayerControllerAi` (`RecordingController`, plus the targets the AI picks for triggers and copies): every leftover AI decision goes to `result.aiDecisions[]`; `--strict` fails on them. Phase 4 turns each into `NEEDS_INPUT`.
+- [x] `resolver-cli`: `resolve` (JSON, or `--text`), `validate`, `abilities "<card>"`, `search <text>`, `golden [--approve]`, `poc`.
+- [x] 20 golden scenarios in `scenarios/` (all candidates below, plus Deadly Dispute, Fling with and without the sacrifice named, a misspelled card name and a sorcery cast with a spell on the stack), two tiers: an `expect` block of semantic assertions (must always pass) and an approved full snapshot `*.result.json` (differences shown on Forge upgrades, re-approved deliberately). Candidates: the three Phase 1 scenarios, Stifle on the Pyromancer trigger, kicked Burst Lightning, two-mode Kolaghan's Command, Banefire X=5, Bonecrusher Giant (Stomp, then Bolt the Giant), Fire // Ice, Mogg Fanatic, Bolt on a 2/2 with a +1/+1 counter and 1 damage, a stolen creature dying, Grapeshot after a two-spell prelude, Brain Freeze with a generic target + magecraft.
 
 ### Phase 4 — Step-by-step and choices (≈ 2 weeks)
-- [ ] `StepRunner.resolveNext()` / `resolveAll()` with snapshots between steps.
+- [x] `StepRunner.resolveNext()` / `resolveAll()` with snapshots between steps. *(Done in Phase 3: each step has `changes` and `stackAfter`, the base of "keep going".)*
 - [ ] `ScriptedController`: override target, mode, order-of-triggers (APNAP/same controller), may-abilities, choose card/number/color, replacement-effect ordering. Unknown decisions → `NEEDS_INPUT`.
 - [ ] Resume after an answer; record the answer into the scenario.
 - [ ] Normalized event messages (human-readable English first, Italian later).
-- [ ] Distinguish "countered by a spell" from "countered on resolution (illegal targets)".
+- [x] Distinguish "countered by a spell" from "countered on resolution (illegal targets)". *(Done in Phase 3: step `outcome` and `removedFromStack`.)*
 - [ ] `incomplete_information` when an effect touches unknown hidden zones (library, hand).
 
 ### Phase 5 — Android UI (≈ 3–4 weeks)
-- [ ] Card search over the local Forge card DB (offline). Images optional via the Scryfall API, cached, never bundled.
+- [ ] Card search over the local Forge card DB (offline). Images optional via the Scryfall API, cached, never bundled. A found card can go on the stack as its spell (or a face), any activated ability, or any triggered ability (`Abilities` already lists them).
 - [ ] Battlefield editor for players A/B: add cards, set tapped/counters/damage.
 - [ ] Action timeline: "A casts X targeting Y", with a target picker by tapping cards/players/stack items.
-- [ ] Stack view (top to bottom), Resolve next / Resolve all, choice bottom-sheets for `NEEDS_INPUT`.
+- [ ] Stack view (top to bottom), Resolve next ("keep going", showing that step's changes) / Resolve all, choice bottom-sheets for `NEEDS_INPUT`.
 - [ ] Event log with highlights of changed cards; final summary card (tokens, life, zone changes, counters, temporary effects with duration).
 - [ ] Save scenarios locally (Room or JSON files), export/import JSON, share via Android share sheet.
 - [ ] "Report a wrong result" (exports scenario + engine version, opens a GitHub issue or e-mail), unsupported-card warnings, About screen with Fan Content disclaimer, GPL notice and Forge/Scryfall attribution.
@@ -256,3 +279,15 @@ Done early because it is the second biggest risk.
 - Mitigations for startup, for Phase 5: load in the background at app start, ship a Baseline Profile, precompute editions only if still needed.
 - Lessons: debug builds are ~15× slower than release for this code; Windows Git checks out CRLF (overlay check ignores line endings); `git status` over the desktop link is slow because of the Forge submodule (`submodule.forge.ignore=all` set locally).
 - Still to check: API 26–28 emulator, a real phone.
+
+**3 Nov 2026 — Phase 3 design agreed** (section 7, Phase 3): no mana in the format (free casting via `copyWithNoManaCost`), X asked when the card is added, non-mana costs default to paid and are asked only when the script uses the paid object, generic default targets, every answer recorded as given/defaulted and shown as an assumption.
+
+**3 Nov 2026 — Phase 3 implemented** (details in `docs/scenario-format.md`).
+- `resolver-core`: `scenario/` (format, parser, validator), `engine/` (`ScenarioLoader`, `ActionPlayer`, `CostPolicy`, `RefResolver`, `StepRunner`, `RecordingController`, `SyntheticCards` for unknown cards and placeholder targets), `Resolver` (scenario JSON → result JSON `stack-result/1`), `ExpectChecker`, `Golden`, `Abilities`.
+- Results: status, problems with JSON paths, assumptions, warnings, AI decisions, stack after each action, stack before resolving, each resolution step, final board, changes, game log and events with scenario ids.
+- 20 golden scenarios with `expect` blocks and approved snapshots (`*.result.json`); TestNG: 30 tests pass (offline build). Each scenario runs in milliseconds.
+- Costs that involve no choice are paid (Mogg Fanatic sacrifices itself, life payments); choice costs are skipped unless named; "the effect uses the paid object" is detected from the card script (Fling yes, Deadly Dispute no).
+- The Gradle build and the Android app were not run in this session: run `gradlew :resolver-core:test` once on the PC. `resolver-core` now depends on gson (`api`).
+- Next: Phase 4 (`NEEDS_INPUT` questions instead of AI decisions, resuming with answers), or the Phase 2 leftovers (API 26–28 emulator, real phone).
+
+**3 Nov 2026 (later) — stack mode.** Decided with the user: the app is a stack, not a board. New `put` action: a spell, an activated ability (`"ability"`) or a triggered ability (`"trigger"`) goes straight on the stack, as already cast/activated: no costs paid, no triggers fired while putting it (Forge's triggers are switched off for that moment), source outside the game unless it is on the board. Board mode (`cast`/`activate`) stays. Triggers that refer to what triggered them ("that spell's controller") are refused in stack mode for now (`unsupported`). Each resolution step now reports its own `changes` (tokens, life, zone moves, draws as "2 unknown cards: library → hand"). 25 golden scenarios (new: stack-mode Bolt + Pyromancer trigger, Mogg Fanatic ability, Counterspell + Stifle on a trigger, and the Deadly Dispute / Academy Manufactor / Reckless Fireweaver example in both modes); 36 tests pass. Forge overview for contributors: `docs/forge-overview.md`.

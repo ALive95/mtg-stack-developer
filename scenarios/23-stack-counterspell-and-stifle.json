@@ -1,0 +1,18 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Stack mode: Counterspell on a Bolt, Stifle on a Doomed Traveler trigger",
+  "players": [ { "id": "A" }, { "id": "B" } ],
+  "actions": [
+    { "id": "bolt", "put": "Lightning Bolt", "player": "A", "targets": ["B"] },
+    { "id": "spirit", "put": "Doomed Traveler", "player": "B", "trigger": "dies" },
+    { "put": "Stifle", "player": "A", "targets": ["@spirit"] },
+    { "put": "Counterspell", "player": "B", "targets": ["@bolt"] }
+  ],
+  "expect": {
+    "status": "resolved",
+    "stack": ["Counterspell", "Stifle", "Doomed Traveler", "Lightning Bolt"],
+    "countered": ["Doomed Traveler", "Lightning Bolt"],
+    "life": { "B": 20 },
+    "battlefield": { "B": [] }
+  }
+}

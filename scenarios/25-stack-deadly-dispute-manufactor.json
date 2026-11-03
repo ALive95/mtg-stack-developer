@@ -1,0 +1,21 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Stack mode with a board: Deadly Dispute and the Doomed Traveler trigger, with Academy Manufactor and Reckless Fireweaver",
+  "description": "Same situation as 24, entered as a stack: the Traveler is already gone, its trigger is on top of Deadly Dispute.",
+  "players": [
+    { "id": "A", "battlefield": [ "Academy Manufactor", "Reckless Fireweaver" ] },
+    { "id": "B" }
+  ],
+  "actions": [
+    { "put": "Deadly Dispute", "player": "A" },
+    { "put": "Doomed Traveler", "player": "A", "trigger": true }
+  ],
+  "expect": {
+    "status": "resolved",
+    "stack": ["Doomed Traveler", "Deadly Dispute"],
+    "battlefield": { "A": ["Academy Manufactor", "Reckless Fireweaver", "Spirit Token", "Treasure Token", "Clue Token", "Food Token"] },
+    "graveyard": { "A": ["Deadly Dispute"] },
+    "life": { "B": 17 },
+    "assumptions": 0
+  }
+}

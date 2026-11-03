@@ -1,0 +1,12 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Fling, sacrificing Grizzly Bears",
+  "players": [ { "id": "A", "battlefield": [ { "id": "bears", "card": "Grizzly Bears" } ] }, { "id": "B" } ],
+  "actions": [ { "player": "A", "cast": "Fling", "targets": ["B"], "costs": { "sacrifice": ["bears"] } } ],
+  "expect": {
+    "status": "resolved",
+    "life": { "B": 18 },
+    "graveyard": { "A": ["Fling", "Grizzly Bears"] },
+    "assumptions": 0
+  }
+}

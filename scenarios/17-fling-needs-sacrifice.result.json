@@ -1,0 +1,69 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Fling without naming the sacrificed creature",
+  "engine": "forge@07d4f918",
+  "status": "needs_input",
+  "problems": [
+    {
+      "path": "actions[0].costs.sacrifice",
+      "message": "Fling [fling]: the effect depends on what was paid for \"Sacrifice a creature\"; name it in costs.sacrifice"
+    }
+  ],
+  "assumptions": [],
+  "warnings": [],
+  "aiDecisions": [],
+  "timeline": [],
+  "stackBeforeResolving": [],
+  "steps": [],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [
+          {
+            "id": "bears",
+            "name": "Grizzly Bears",
+            "power": 2,
+            "toughness": 2
+          }
+        ],
+        "hand": [
+          {
+            "id": "fling",
+            "name": "Fling"
+          }
+        ],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      },
+      "B": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": true
+  },
+  "changes": {
+    "life": {},
+    "moved": [],
+    "created": []
+  },
+  "log": [],
+  "events": [],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "needs_input",
+        "actual": "needs_input"
+      }
+    ]
+  }
+}

@@ -1,0 +1,169 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Deadly Dispute, sacrifice not specified",
+  "engine": "forge@07d4f918",
+  "status": "resolved",
+  "assumptions": [
+    "Deadly Dispute [deadly-dispute]: additional cost \"Sacrifice an artifact or creature\" assumed paid before this stack, with something that left nothing behind"
+  ],
+  "warnings": [],
+  "aiDecisions": [],
+  "timeline": [
+    {
+      "action": "actions[0]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "deadly-dispute",
+          "name": "Deadly Dispute",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Draw two cards and create a Treasure token."
+        }
+      ]
+    }
+  ],
+  "stackBeforeResolving": [
+    {
+      "position": 1,
+      "source": "deadly-dispute",
+      "name": "Deadly Dispute",
+      "kind": "spell",
+      "controller": "A",
+      "text": "Draw two cards and create a Treasure token."
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "resolved": "Deadly Dispute [deadly-dispute]: Draw two cards and create a Treasure token.",
+      "source": "deadly-dispute",
+      "name": "Deadly Dispute",
+      "outcome": "resolved",
+      "stackAfter": [],
+      "changes": {
+        "life": {},
+        "moved": [
+          {
+            "id": "deadly-dispute",
+            "name": "Deadly Dispute",
+            "from": "stack",
+            "to": "A's graveyard"
+          },
+          {
+            "name": "2 unknown cards",
+            "count": 2,
+            "from": "A's library",
+            "to": "A's hand"
+          }
+        ],
+        "created": [
+          {
+            "id": "token1",
+            "name": "Treasure Token",
+            "to": "A's battlefield"
+          }
+        ]
+      }
+    }
+  ],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [
+          {
+            "id": "token1",
+            "name": "Treasure Token",
+            "token": true
+          }
+        ],
+        "hand": [],
+        "handUnknown": 2,
+        "graveyard": [
+          {
+            "id": "deadly-dispute",
+            "name": "Deadly Dispute"
+          }
+        ],
+        "exile": [],
+        "librarySize": 38
+      },
+      "B": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": true
+  },
+  "changes": {
+    "life": {},
+    "moved": [
+      {
+        "id": "deadly-dispute",
+        "name": "Deadly Dispute",
+        "from": "A's hand",
+        "to": "A's graveyard"
+      },
+      {
+        "name": "2 unknown cards",
+        "count": 2,
+        "from": "A's library",
+        "to": "A's hand"
+      }
+    ],
+    "created": [
+      {
+        "id": "token1",
+        "name": "Treasure Token",
+        "to": "A's battlefield"
+      }
+    ]
+  },
+  "log": [
+    "STACK_ADD: A cast Deadly Dispute",
+    "STACK_RESOLVE: Draw two cards and create a Treasure token."
+  ],
+  "events": [
+    "CardChangeZone Deadly Dispute (81) : [Hand] -> [Stack]",
+    "SpellAbilityCast A cast As an additional cost to cast this spell, sacrifice an artifact or creature.\nDraw two cards and create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\") ",
+    "CardChangeZone Unknown Card (1) : [Library] -> [Hand]",
+    "CardChangeZone Unknown Card (2) : [Library] -> [Hand]",
+    "CardChangeZone Treasure Token (83) : [null] -> [Battlefield]",
+    "TokenCreated Token created",
+    "SpellResolved Stack resolved As an additional cost to cast this spell, sacrifice an artifact or creature.\nDraw two cards and create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\") ",
+    "CardChangeZone Deadly Dispute (81) : [Stack] -> [Graveyard]",
+    "SpellRemovedFromStack Stack removed As an additional cost to cast this spell, sacrifice an artifact or creature.\nDraw two cards and create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\") "
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "resolved",
+        "actual": "resolved"
+      },
+      {
+        "what": "battlefield of A",
+        "ok": true,
+        "expected": [
+          "Treasure Token"
+        ],
+        "actual": [
+          "Treasure Token"
+        ]
+      },
+      {
+        "what": "number of assumptions",
+        "ok": true,
+        "expected": 1,
+        "actual": 1
+      }
+    ]
+  }
+}

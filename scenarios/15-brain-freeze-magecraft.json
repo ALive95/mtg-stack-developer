@@ -1,0 +1,36 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Brain Freeze with an unspecified target, magecraft",
+  "description": "Only the magecraft trigger matters, so Brain Freeze's target is left unspecified.",
+  "players": [
+    {
+      "id": "A",
+      "battlefield": [
+        {
+          "id": "emeritus",
+          "card": "Archmage Emeritus"
+        }
+      ]
+    },
+    {
+      "id": "B"
+    }
+  ],
+  "actions": [
+    {
+      "player": "A",
+      "cast": "Brain Freeze",
+      "targets": [
+        "?player"
+      ]
+    }
+  ],
+  "expect": {
+    "status": "resolved",
+    "stack": [
+      "Archmage Emeritus",
+      "Brain Freeze",
+      "Brain Freeze"
+    ]
+  }
+}

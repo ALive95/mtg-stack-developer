@@ -1,0 +1,9 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Burst Lightning, kicked",
+  "players": [ { "id": "A" }, { "id": "B" } ],
+  "actions": [
+    { "player": "A", "cast": "Burst Lightning", "kicker": true, "targets": ["B"] }
+  ],
+  "expect": { "status": "resolved", "life": { "B": 16 } }
+}

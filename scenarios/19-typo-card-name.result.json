@@ -1,0 +1,61 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Misspelled card name",
+  "engine": "forge@07d4f918",
+  "status": "invalid_scenario",
+  "problems": [
+    {
+      "path": "players[0].battlefield[0]",
+      "message": "no card named \"Yung Pyromancer\" (did you mean \"Young Pyromancer\" or \"Young Necromancer\" or \"Cinder Pyromancer\"?)"
+    }
+  ],
+  "assumptions": [],
+  "warnings": [],
+  "aiDecisions": [],
+  "timeline": [],
+  "stackBeforeResolving": [],
+  "steps": [],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      },
+      "B": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": true
+  },
+  "changes": {
+    "life": {},
+    "moved": [],
+    "created": []
+  },
+  "log": [
+    "PHASE: devA's Main phase, precombat"
+  ],
+  "events": [
+    "TurnPhase A's turn, devMain phase, precombat phase"
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "invalid_scenario",
+        "actual": "invalid_scenario"
+      }
+    ]
+  }
+}

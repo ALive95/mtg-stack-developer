@@ -1,0 +1,136 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Banefire with X = 5",
+  "engine": "forge@07d4f918",
+  "status": "resolved",
+  "assumptions": [],
+  "warnings": [],
+  "aiDecisions": [],
+  "timeline": [
+    {
+      "action": "actions[0]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "banefire",
+          "name": "Banefire",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Banefire [banefire] deals 5 damage to B.",
+          "targets": [
+            "B"
+          ]
+        }
+      ]
+    }
+  ],
+  "stackBeforeResolving": [
+    {
+      "position": 1,
+      "source": "banefire",
+      "name": "Banefire",
+      "kind": "spell",
+      "controller": "A",
+      "text": "Banefire [banefire] deals 5 damage to B.",
+      "targets": [
+        "B"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "resolved": "Banefire [banefire]: Banefire [banefire] deals 5 damage to B.",
+      "source": "banefire",
+      "name": "Banefire",
+      "outcome": "resolved",
+      "stackAfter": [],
+      "changes": {
+        "life": {
+          "B": -5
+        },
+        "moved": [
+          {
+            "id": "banefire",
+            "name": "Banefire",
+            "from": "stack",
+            "to": "A's graveyard"
+          }
+        ],
+        "created": []
+      }
+    }
+  ],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [
+          {
+            "id": "banefire",
+            "name": "Banefire"
+          }
+        ],
+        "exile": [],
+        "librarySize": 40
+      },
+      "B": {
+        "life": 15,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": true
+  },
+  "changes": {
+    "life": {
+      "B": -5
+    },
+    "moved": [
+      {
+        "id": "banefire",
+        "name": "Banefire",
+        "from": "A's hand",
+        "to": "A's graveyard"
+      }
+    ],
+    "created": []
+  },
+  "log": [
+    "STACK_ADD: A cast Banefire targeting [B]",
+    "DAMAGE: Banefire [banefire] deals 5 non-combat damage to B.",
+    "LIFE: Life: B 20 > 15",
+    "STACK_RESOLVE: Banefire [banefire] deals 5 damage to B."
+  ],
+  "events": [
+    "CardChangeZone Banefire (81) : [Hand] -> [Stack]",
+    "SpellAbilityCast A cast Banefire deals X damage to any target.",
+    "PlayerDamaged B took 5 damage from Banefire (81)",
+    "PlayerLivesChanged B's lives changed: 20 -> 15",
+    "SpellResolved Stack resolved Banefire deals X damage to any target.",
+    "CardChangeZone Banefire (81) : [Stack] -> [Graveyard]",
+    "SpellRemovedFromStack Stack removed Banefire deals X damage to any target."
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "resolved",
+        "actual": "resolved"
+      },
+      {
+        "what": "life of B",
+        "ok": true,
+        "expected": 15,
+        "actual": 15
+      }
+    ]
+  }
+}

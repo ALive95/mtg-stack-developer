@@ -1,0 +1,157 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Fire // Ice: cast Ice at an unspecified permanent",
+  "engine": "forge@07d4f918",
+  "status": "resolved",
+  "assumptions": [
+    "Fire // Ice [fire-ice]: target not specified, an unspecified creature controlled by B [unspecified-creature] stands in for it"
+  ],
+  "warnings": [],
+  "aiDecisions": [],
+  "timeline": [
+    {
+      "action": "actions[0]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "fire-ice",
+          "name": "Ice",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Tap Unspecified Creature [unspecified-creature]. A draws a card.",
+          "targets": [
+            "unspecified-creature"
+          ]
+        }
+      ]
+    }
+  ],
+  "stackBeforeResolving": [
+    {
+      "position": 1,
+      "source": "fire-ice",
+      "name": "Ice",
+      "kind": "spell",
+      "controller": "A",
+      "text": "Tap Unspecified Creature [unspecified-creature]. A draws a card.",
+      "targets": [
+        "unspecified-creature"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "resolved": "Ice [fire-ice]: Tap Unspecified Creature [unspecified-creature]. A draws a card.",
+      "source": "fire-ice",
+      "name": "Ice",
+      "outcome": "resolved",
+      "stackAfter": [],
+      "changes": {
+        "life": {},
+        "moved": [
+          {
+            "id": "fire-ice",
+            "name": "Fire // Ice",
+            "from": "stack",
+            "to": "A's graveyard"
+          },
+          {
+            "name": "1 unknown card",
+            "count": 1,
+            "from": "A's library",
+            "to": "A's hand"
+          }
+        ],
+        "created": []
+      }
+    }
+  ],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "handUnknown": 1,
+        "graveyard": [
+          {
+            "id": "fire-ice",
+            "name": "Fire // Ice"
+          }
+        ],
+        "exile": [],
+        "librarySize": 39
+      },
+      "B": {
+        "life": 20,
+        "battlefield": [
+          {
+            "id": "unspecified-creature",
+            "name": "Unspecified Creature",
+            "power": 1,
+            "toughness": 1,
+            "tapped": true
+          }
+        ],
+        "hand": [],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": true
+  },
+  "changes": {
+    "life": {},
+    "moved": [
+      {
+        "id": "fire-ice",
+        "name": "Fire // Ice",
+        "from": "A's hand",
+        "to": "A's graveyard"
+      },
+      {
+        "name": "1 unknown card",
+        "count": 1,
+        "from": "A's library",
+        "to": "A's hand"
+      }
+    ],
+    "created": []
+  },
+  "log": [
+    "STACK_ADD: A cast Ice targeting [Unspecified Creature [unspecified-creature]]",
+    "STACK_RESOLVE: Tap Unspecified Creature [unspecified-creature]. A draws a card."
+  ],
+  "events": [
+    "CardChangeZone Ice (81) : [Hand] -> [Stack]",
+    "SpellAbilityCast A cast Tap target permanent. Draw a card. ",
+    "CardTapped B tapped Unspecified Creature (82)",
+    "CardChangeZone Unknown Card (1) : [Library] -> [Hand]",
+    "SpellResolved Stack resolved Tap target permanent. Draw a card. ",
+    "CardChangeZone Ice (81) : [Stack] -> [Graveyard]",
+    "SpellRemovedFromStack Stack removed Tap target permanent. Draw a card. "
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "resolved",
+        "actual": "resolved"
+      },
+      {
+        "what": "graveyard of A",
+        "ok": true,
+        "expected": [
+          "Fire // Ice"
+        ],
+        "actual": [
+          "Fire // Ice"
+        ]
+      }
+    ]
+  }
+}

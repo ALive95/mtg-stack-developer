@@ -1,0 +1,11 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Bonecrusher Giant: cast Stomp (adventure)",
+  "players": [ { "id": "A" }, { "id": "B" } ],
+  "actions": [ { "id": "stomp", "player": "A", "cast": "Bonecrusher Giant", "face": "Stomp", "targets": ["B"] } ],
+  "expect": {
+    "status": "resolved",
+    "life": { "B": 18 },
+    "exile": { "A": ["Bonecrusher Giant"] }
+  }
+}

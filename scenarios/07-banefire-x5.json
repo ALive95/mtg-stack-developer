@@ -1,0 +1,7 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Banefire with X = 5",
+  "players": [ { "id": "A" }, { "id": "B" } ],
+  "actions": [ { "player": "A", "cast": "Banefire", "x": 5, "targets": ["B"] } ],
+  "expect": { "status": "resolved", "life": { "B": 15 } }
+}

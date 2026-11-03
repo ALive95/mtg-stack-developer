@@ -1,0 +1,226 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Lightning Bolt on Bonecrusher Giant",
+  "engine": "forge@07d4f918",
+  "status": "resolved",
+  "assumptions": [],
+  "warnings": [],
+  "aiDecisions": [],
+  "timeline": [
+    {
+      "action": "actions[0]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "giant",
+          "name": "Bonecrusher Giant",
+          "kind": "trigger",
+          "controller": "B",
+          "text": "When Bonecrusher Giant becomes the target of a spell, Bonecrusher Giant deals 2 damage to that spell's controller."
+        },
+        {
+          "position": 2,
+          "source": "lightning-bolt",
+          "name": "Lightning Bolt",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Lightning Bolt [lightning-bolt] deals 3 damage to Bonecrusher Giant [giant].",
+          "targets": [
+            "giant"
+          ]
+        }
+      ]
+    }
+  ],
+  "stackBeforeResolving": [
+    {
+      "position": 1,
+      "source": "giant",
+      "name": "Bonecrusher Giant",
+      "kind": "trigger",
+      "controller": "B",
+      "text": "When Bonecrusher Giant becomes the target of a spell, Bonecrusher Giant deals 2 damage to that spell's controller."
+    },
+    {
+      "position": 2,
+      "source": "lightning-bolt",
+      "name": "Lightning Bolt",
+      "kind": "spell",
+      "controller": "A",
+      "text": "Lightning Bolt [lightning-bolt] deals 3 damage to Bonecrusher Giant [giant].",
+      "targets": [
+        "giant"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "resolved": "trigger of Bonecrusher Giant [giant]: When Bonecrusher Giant becomes the target of a spell, Bonecrusher Giant deals 2 damage to that spell's controller.",
+      "source": "giant",
+      "name": "Bonecrusher Giant",
+      "outcome": "resolved",
+      "stackAfter": [
+        {
+          "position": 1,
+          "source": "lightning-bolt",
+          "name": "Lightning Bolt",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Lightning Bolt [lightning-bolt] deals 3 damage to Bonecrusher Giant [giant].",
+          "targets": [
+            "giant"
+          ]
+        }
+      ],
+      "changes": {
+        "life": {
+          "A": -2
+        },
+        "moved": [],
+        "created": []
+      }
+    },
+    {
+      "step": 2,
+      "resolved": "Lightning Bolt [lightning-bolt]: Lightning Bolt [lightning-bolt] deals 3 damage to Bonecrusher Giant [giant].",
+      "source": "lightning-bolt",
+      "name": "Lightning Bolt",
+      "outcome": "resolved",
+      "stackAfter": [],
+      "changes": {
+        "life": {},
+        "moved": [
+          {
+            "id": "giant",
+            "name": "Bonecrusher Giant",
+            "from": "B's battlefield",
+            "to": "B's graveyard"
+          },
+          {
+            "id": "lightning-bolt",
+            "name": "Lightning Bolt",
+            "from": "stack",
+            "to": "A's graveyard"
+          }
+        ],
+        "created": []
+      }
+    }
+  ],
+  "final": {
+    "players": {
+      "A": {
+        "life": 18,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [
+          {
+            "id": "lightning-bolt",
+            "name": "Lightning Bolt"
+          }
+        ],
+        "exile": [],
+        "librarySize": 40
+      },
+      "B": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [
+          {
+            "id": "giant",
+            "name": "Bonecrusher Giant"
+          }
+        ],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": true
+  },
+  "changes": {
+    "life": {
+      "A": -2
+    },
+    "moved": [
+      {
+        "id": "giant",
+        "name": "Bonecrusher Giant",
+        "from": "B's battlefield",
+        "to": "B's graveyard"
+      },
+      {
+        "id": "lightning-bolt",
+        "name": "Lightning Bolt",
+        "from": "A's hand",
+        "to": "A's graveyard"
+      }
+    ],
+    "created": []
+  },
+  "log": [
+    "STACK_ADD: A cast Lightning Bolt targeting [Bonecrusher Giant [giant]]",
+    "STACK_ADD: B triggered Bonecrusher Giant",
+    "DAMAGE: Bonecrusher Giant [giant] deals 2 non-combat damage to A.",
+    "LIFE: Life: A 20 > 18",
+    "STACK_RESOLVE: When Bonecrusher Giant becomes the target of a spell, Bonecrusher Giant deals 2 damage to that spell's controller.",
+    "DAMAGE: Lightning Bolt [lightning-bolt] deals 3 damage to Bonecrusher Giant [giant].",
+    "STACK_RESOLVE: Lightning Bolt [lightning-bolt] deals 3 damage to Bonecrusher Giant [giant].",
+    "ZONE_CHANGE: Bonecrusher Giant [giant] was put into Graveyard from Battlefield."
+  ],
+  "events": [
+    "CardChangeZone Lightning Bolt (82) : [Hand] -> [Stack]",
+    "SpellAbilityCast A cast Lightning Bolt deals 3 damage to any target.",
+    "SpellAbilityCast B triggered When Bonecrusher Giant becomes the target of a spell, Bonecrusher Giant deals 2 damage to that spell's controller. [Source: Lightning Bolt (82), Target: Bonecrusher Giant (41)]",
+    "PlayerDamaged A took 2 damage from Bonecrusher Giant (41)",
+    "PlayerLivesChanged A's lives changed: 20 -> 18",
+    "SpellResolved Stack resolved When Bonecrusher Giant becomes the target of a spell, Bonecrusher Giant deals 2 damage to that spell's controller. [Source: Lightning Bolt (82), Target: Bonecrusher Giant (41)]",
+    "SpellRemovedFromStack Stack removed When Bonecrusher Giant becomes the target of a spell, Bonecrusher Giant deals 2 damage to that spell's controller. [Source: Lightning Bolt (82), Target: Bonecrusher Giant (41)]",
+    "CardDamaged Lightning Bolt (82) dealt 3 Normal damage to Bonecrusher Giant (41)",
+    "SpellResolved Stack resolved Lightning Bolt deals 3 damage to any target.",
+    "CardChangeZone Lightning Bolt (82) : [Stack] -> [Graveyard]",
+    "SpellRemovedFromStack Stack removed Lightning Bolt deals 3 damage to any target.",
+    "CardDestroyed Card destroyed",
+    "CardChangeZone Bonecrusher Giant (41) : [Battlefield] -> [Graveyard]"
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "resolved",
+        "actual": "resolved"
+      },
+      {
+        "what": "stack before resolving (top first)",
+        "ok": true,
+        "expected": [
+          "Bonecrusher Giant",
+          "Lightning Bolt"
+        ],
+        "actual": [
+          "Bonecrusher Giant",
+          "Lightning Bolt"
+        ]
+      },
+      {
+        "what": "life of A",
+        "ok": true,
+        "expected": 18,
+        "actual": 18
+      },
+      {
+        "what": "graveyard of B",
+        "ok": true,
+        "expected": [
+          "Bonecrusher Giant"
+        ],
+        "actual": [
+          "Bonecrusher Giant"
+        ]
+      }
+    ]
+  }
+}

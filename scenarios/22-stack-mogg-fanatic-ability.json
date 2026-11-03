@@ -1,0 +1,8 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Stack mode: Mogg Fanatic's ability",
+  "description": "The ability is on the stack; Mogg Fanatic was already sacrificed and is not on the board.",
+  "players": [ { "id": "A" }, { "id": "B" } ],
+  "actions": [ { "put": "Mogg Fanatic", "player": "A", "ability": true, "targets": ["B"] } ],
+  "expect": { "status": "resolved", "life": { "B": 19 }, "battlefield": { "A": [] }, "graveyard": { "A": [] } }
+}

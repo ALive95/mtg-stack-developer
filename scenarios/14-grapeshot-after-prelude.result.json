@@ -1,0 +1,346 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Grapeshot after two spells this turn",
+  "engine": "forge@07d4f918",
+  "status": "resolved",
+  "assumptions": [],
+  "warnings": [],
+  "aiDecisions": [
+    {
+      "player": "A",
+      "kind": "order simultaneous triggers",
+      "choice": "put on the stack in this order (last = top): Grapeshot [grapeshot2], Grapeshot [grapeshot3]"
+    },
+    {
+      "player": "A",
+      "kind": "targets of a copy",
+      "source": "Grapeshot [grapeshot2]",
+      "prompt": "Grapeshot [grapeshot2] deals 1 damage to B.",
+      "choice": "B"
+    },
+    {
+      "player": "A",
+      "kind": "targets of a copy",
+      "source": "Grapeshot [grapeshot3]",
+      "prompt": "Grapeshot [grapeshot3] deals 1 damage to B.",
+      "choice": "B"
+    }
+  ],
+  "timeline": [
+    {
+      "action": "actions[0]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "grapeshot",
+          "name": "Grapeshot",
+          "kind": "trigger",
+          "controller": "A",
+          "text": "Storm (When you cast this spell, copy it for each other spell that was cast before it this turn. You may choose new targets for the copies.)"
+        },
+        {
+          "position": 2,
+          "source": "grapeshot",
+          "name": "Grapeshot",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Grapeshot [grapeshot] deals 1 damage to B.",
+          "targets": [
+            "B"
+          ]
+        }
+      ]
+    }
+  ],
+  "stackBeforeResolving": [
+    {
+      "position": 1,
+      "source": "grapeshot",
+      "name": "Grapeshot",
+      "kind": "trigger",
+      "controller": "A",
+      "text": "Storm (When you cast this spell, copy it for each other spell that was cast before it this turn. You may choose new targets for the copies.)"
+    },
+    {
+      "position": 2,
+      "source": "grapeshot",
+      "name": "Grapeshot",
+      "kind": "spell",
+      "controller": "A",
+      "text": "Grapeshot [grapeshot] deals 1 damage to B.",
+      "targets": [
+        "B"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "resolved": "trigger of Grapeshot [grapeshot]: Storm (When you cast this spell, copy it for each other spell that was cast before it this turn. You may choose new targets for the copies.)",
+      "source": "grapeshot",
+      "name": "Grapeshot",
+      "outcome": "resolved",
+      "stackAfter": [
+        {
+          "position": 1,
+          "source": "grapeshot2",
+          "name": "Grapeshot",
+          "kind": "copy",
+          "controller": "A",
+          "text": "Grapeshot [grapeshot2] deals 1 damage to B.",
+          "targets": [
+            "B"
+          ]
+        },
+        {
+          "position": 2,
+          "source": "grapeshot3",
+          "name": "Grapeshot",
+          "kind": "copy",
+          "controller": "A",
+          "text": "Grapeshot [grapeshot3] deals 1 damage to B.",
+          "targets": [
+            "B"
+          ]
+        },
+        {
+          "position": 3,
+          "source": "grapeshot",
+          "name": "Grapeshot",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Grapeshot [grapeshot] deals 1 damage to B.",
+          "targets": [
+            "B"
+          ]
+        }
+      ],
+      "changes": {
+        "life": {},
+        "moved": [],
+        "created": [
+          {
+            "id": "grapeshot2",
+            "name": "Grapeshot",
+            "to": "stack"
+          },
+          {
+            "id": "grapeshot3",
+            "name": "Grapeshot",
+            "to": "stack"
+          }
+        ]
+      }
+    },
+    {
+      "step": 2,
+      "resolved": "Grapeshot [grapeshot2]: Grapeshot [grapeshot2] deals 1 damage to B.",
+      "source": "grapeshot2",
+      "name": "Grapeshot",
+      "outcome": "resolved",
+      "stackAfter": [
+        {
+          "position": 1,
+          "source": "grapeshot3",
+          "name": "Grapeshot",
+          "kind": "copy",
+          "controller": "A",
+          "text": "Grapeshot [grapeshot3] deals 1 damage to B.",
+          "targets": [
+            "B"
+          ]
+        },
+        {
+          "position": 2,
+          "source": "grapeshot",
+          "name": "Grapeshot",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Grapeshot [grapeshot] deals 1 damage to B.",
+          "targets": [
+            "B"
+          ]
+        }
+      ],
+      "changes": {
+        "life": {
+          "B": -1
+        },
+        "moved": [
+          {
+            "id": "grapeshot2",
+            "from": "stack",
+            "to": "outside the game"
+          }
+        ],
+        "created": []
+      }
+    },
+    {
+      "step": 3,
+      "resolved": "Grapeshot [grapeshot3]: Grapeshot [grapeshot3] deals 1 damage to B.",
+      "source": "grapeshot3",
+      "name": "Grapeshot",
+      "outcome": "resolved",
+      "stackAfter": [
+        {
+          "position": 1,
+          "source": "grapeshot",
+          "name": "Grapeshot",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Grapeshot [grapeshot] deals 1 damage to B.",
+          "targets": [
+            "B"
+          ]
+        }
+      ],
+      "changes": {
+        "life": {
+          "B": -1
+        },
+        "moved": [
+          {
+            "id": "grapeshot3",
+            "from": "stack",
+            "to": "outside the game"
+          }
+        ],
+        "created": []
+      }
+    },
+    {
+      "step": 4,
+      "resolved": "Grapeshot [grapeshot]: Grapeshot [grapeshot] deals 1 damage to B.",
+      "source": "grapeshot",
+      "name": "Grapeshot",
+      "outcome": "resolved",
+      "stackAfter": [],
+      "changes": {
+        "life": {
+          "B": -1
+        },
+        "moved": [
+          {
+            "id": "grapeshot",
+            "name": "Grapeshot",
+            "from": "stack",
+            "to": "A's graveyard"
+          }
+        ],
+        "created": []
+      }
+    }
+  ],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [
+          {
+            "id": "grapeshot",
+            "name": "Grapeshot"
+          },
+          {
+            "id": "shock",
+            "name": "Shock"
+          },
+          {
+            "id": "shock2",
+            "name": "Shock"
+          }
+        ],
+        "exile": [],
+        "librarySize": 40
+      },
+      "B": {
+        "life": 13,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": true
+  },
+  "changes": {
+    "life": {
+      "B": -3
+    },
+    "moved": [
+      {
+        "id": "grapeshot",
+        "name": "Grapeshot",
+        "from": "A's hand",
+        "to": "A's graveyard"
+      }
+    ],
+    "created": []
+  },
+  "log": [
+    "STACK_ADD: A cast Grapeshot targeting [B]",
+    "STACK_ADD: A triggered Grapeshot",
+    "STACK_RESOLVE: Storm (When you cast this spell, copy it for each other spell that was cast before it this turn. You may choose new targets for the copies.)",
+    "STACK_ADD: A cast Grapeshot targeting [B]",
+    "STACK_ADD: A cast Grapeshot targeting [B]",
+    "DAMAGE: Grapeshot [grapeshot2] deals 1 non-combat damage to B.",
+    "LIFE: Life: B 16 > 15",
+    "STACK_RESOLVE: Grapeshot [grapeshot2] deals 1 damage to B.",
+    "DAMAGE: Grapeshot [grapeshot3] deals 1 non-combat damage to B.",
+    "LIFE: Life: B 15 > 14",
+    "STACK_RESOLVE: Grapeshot [grapeshot3] deals 1 damage to B.",
+    "DAMAGE: Grapeshot [grapeshot] deals 1 non-combat damage to B.",
+    "LIFE: Life: B 14 > 13",
+    "STACK_RESOLVE: Grapeshot [grapeshot] deals 1 damage to B."
+  ],
+  "events": [
+    "CardChangeZone Grapeshot (83) : [Hand] -> [Stack]",
+    "SpellAbilityCast A cast Grapeshot deals 1 damage to any target.",
+    "SpellAbilityCast A triggered Storm (When you cast this spell, copy it for each other spell that was cast before it this turn. You may choose new targets for the copies.) [Card: Grapeshot (83), Activator: A, SpellAbility: Grapeshot deals 1 damage to any target.]",
+    "SpellResolved Stack resolved Storm (When you cast this spell, copy it for each other spell that was cast before it this turn. You may choose new targets for the copies.) [Card: Grapeshot (83), Activator: A, SpellAbility: Grapeshot deals 1 damage to any target.]",
+    "SpellRemovedFromStack Stack removed Storm (When you cast this spell, copy it for each other spell that was cast before it this turn. You may choose new targets for the copies.) [Card: Grapeshot (83), Activator: A, SpellAbility: Grapeshot deals 1 damage to any target.]",
+    "SpellAbilityCast A cast Grapeshot deals 1 damage to any target.",
+    "SpellAbilityCast A cast Grapeshot deals 1 damage to any target.",
+    "PlayerDamaged B took 1 damage from Grapeshot (84)",
+    "PlayerLivesChanged B's lives changed: 16 -> 15",
+    "SpellResolved Stack resolved Grapeshot deals 1 damage to any target.",
+    "SpellRemovedFromStack Stack removed Grapeshot deals 1 damage to any target.",
+    "SpellRemovedFromStack Stack removed Grapeshot deals 1 damage to any target.",
+    "PlayerDamaged B took 1 damage from Grapeshot (85)",
+    "PlayerLivesChanged B's lives changed: 15 -> 14",
+    "SpellResolved Stack resolved Grapeshot deals 1 damage to any target.",
+    "SpellRemovedFromStack Stack removed Grapeshot deals 1 damage to any target.",
+    "SpellRemovedFromStack Stack removed Grapeshot deals 1 damage to any target.",
+    "PlayerDamaged B took 1 damage from Grapeshot (83)",
+    "PlayerLivesChanged B's lives changed: 14 -> 13",
+    "SpellResolved Stack resolved Grapeshot deals 1 damage to any target.",
+    "CardChangeZone Grapeshot (83) : [Stack] -> [Graveyard]",
+    "SpellRemovedFromStack Stack removed Grapeshot deals 1 damage to any target."
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "resolved",
+        "actual": "resolved"
+      },
+      {
+        "what": "stack before resolving (top first)",
+        "ok": true,
+        "expected": [
+          "Grapeshot",
+          "Grapeshot"
+        ],
+        "actual": [
+          "Grapeshot",
+          "Grapeshot"
+        ]
+      }
+    ]
+  }
+}

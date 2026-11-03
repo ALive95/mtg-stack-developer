@@ -1,0 +1,21 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Lightning Bolt fizzles (Unsummon)",
+  "description": "A bolts B's Grizzly Bears; B responds by bouncing them; Bolt is countered on resolution.",
+  "players": [
+    { "id": "A" },
+    { "id": "B", "battlefield": [ { "id": "bears", "card": "Grizzly Bears" } ] }
+  ],
+  "actions": [
+    { "id": "bolt", "player": "A", "cast": "Lightning Bolt", "targets": ["bears"] },
+    { "id": "unsummon", "player": "B", "cast": "Unsummon", "targets": ["bears"] }
+  ],
+  "expect": {
+    "status": "resolved",
+    "stack": ["Unsummon", "Lightning Bolt"],
+    "fizzled": ["Lightning Bolt"],
+    "hand": { "B": ["Grizzly Bears"] },
+    "graveyard": { "A": ["Lightning Bolt"], "B": ["Unsummon"] },
+    "life": { "A": 20, "B": 20 }
+  }
+}

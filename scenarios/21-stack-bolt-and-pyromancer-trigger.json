@@ -1,0 +1,19 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Stack mode: Lightning Bolt with a Young Pyromancer trigger on top",
+  "description": "No board: the stack is entered as it is. The trigger is entered by hand; Young Pyromancer is not on the battlefield.",
+  "players": [ { "id": "A" }, { "id": "B" } ],
+  "actions": [
+    { "put": "Lightning Bolt", "player": "A", "targets": ["B"] },
+    { "put": "Young Pyromancer", "player": "A", "trigger": true }
+  ],
+  "expect": {
+    "status": "resolved",
+    "stack": ["Young Pyromancer", "Lightning Bolt"],
+    "life": { "B": 17 },
+    "battlefield": { "A": ["Elemental Token"] },
+    "graveyard": { "A": ["Lightning Bolt"] },
+    "assumptions": 0,
+    "aiDecisions": 0
+  }
+}

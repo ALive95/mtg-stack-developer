@@ -1,0 +1,17 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Mogg Fanatic: sacrifice to ping",
+  "description": "An activated ability whose cost (sacrificing itself) involves no choice, so it is paid.",
+  "players": [
+    { "id": "A", "battlefield": [ { "id": "fanatic", "card": "Mogg Fanatic" } ] },
+    { "id": "B" }
+  ],
+  "actions": [ { "player": "A", "activate": "fanatic", "targets": ["B"] } ],
+  "expect": {
+    "status": "resolved",
+    "stack": ["Mogg Fanatic"],
+    "life": { "B": 19 },
+    "graveyard": { "A": ["Mogg Fanatic"] },
+    "assumptions": 0
+  }
+}

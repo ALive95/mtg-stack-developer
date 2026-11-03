@@ -1,0 +1,17 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Kolaghan's Command, two modes",
+  "description": "2 damage to the Bears and B discards a card (B has one card in hand, so there is no choice).",
+  "players": [
+    { "id": "A" },
+    { "id": "B", "hand": [ "Island" ], "battlefield": [ { "id": "bears", "card": "Grizzly Bears" } ] }
+  ],
+  "actions": [
+    { "player": "A", "cast": "Kolaghan's Command", "modes": ["discards", "2 damage"], "targets": [["B"], ["bears"]] }
+  ],
+  "expect": {
+    "status": "resolved",
+    "graveyard": { "A": ["Kolaghan's Command"], "B": ["Grizzly Bears", "Island"] },
+    "aiDecisions": 0
+  }
+}

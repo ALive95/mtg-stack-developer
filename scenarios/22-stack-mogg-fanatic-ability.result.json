@@ -1,0 +1,127 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Stack mode: Mogg Fanatic's ability",
+  "engine": "forge@07d4f918",
+  "status": "resolved",
+  "assumptions": [],
+  "warnings": [],
+  "aiDecisions": [],
+  "timeline": [
+    {
+      "action": "actions[0]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "mogg-fanatic",
+          "name": "Mogg Fanatic",
+          "kind": "ability",
+          "controller": "A",
+          "text": "Mogg Fanatic [mogg-fanatic] deals 1 damage to B.",
+          "targets": [
+            "B"
+          ]
+        }
+      ]
+    }
+  ],
+  "stackBeforeResolving": [
+    {
+      "position": 1,
+      "source": "mogg-fanatic",
+      "name": "Mogg Fanatic",
+      "kind": "ability",
+      "controller": "A",
+      "text": "Mogg Fanatic [mogg-fanatic] deals 1 damage to B.",
+      "targets": [
+        "B"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "resolved": "ability of Mogg Fanatic [mogg-fanatic]: Mogg Fanatic [mogg-fanatic] deals 1 damage to B.",
+      "source": "mogg-fanatic",
+      "name": "Mogg Fanatic",
+      "outcome": "resolved",
+      "stackAfter": [],
+      "changes": {
+        "life": {
+          "B": -1
+        },
+        "moved": [],
+        "created": []
+      }
+    }
+  ],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      },
+      "B": {
+        "life": 19,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": true
+  },
+  "changes": {
+    "life": {
+      "B": -1
+    },
+    "moved": [],
+    "created": []
+  },
+  "log": [
+    "STACK_ADD: A activated Mogg Fanatic targeting [B]",
+    "DAMAGE: Mogg Fanatic [mogg-fanatic] deals 1 non-combat damage to B.",
+    "LIFE: Life: B 20 > 19",
+    "STACK_RESOLVE: Mogg Fanatic [mogg-fanatic] deals 1 damage to B."
+  ],
+  "events": [
+    "SpellAbilityCast A activated Sacrifice Mogg Fanatic: It deals 1 damage to any target.",
+    "PlayerDamaged B took 1 damage from Mogg Fanatic (81)",
+    "PlayerLivesChanged B's lives changed: 20 -> 19",
+    "SpellResolved Stack resolved Sacrifice Mogg Fanatic: It deals 1 damage to any target.",
+    "SpellRemovedFromStack Stack removed Sacrifice Mogg Fanatic: It deals 1 damage to any target."
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "resolved",
+        "actual": "resolved"
+      },
+      {
+        "what": "life of B",
+        "ok": true,
+        "expected": 19,
+        "actual": 19
+      },
+      {
+        "what": "battlefield of A",
+        "ok": true,
+        "expected": [],
+        "actual": []
+      },
+      {
+        "what": "graveyard of A",
+        "ok": true,
+        "expected": [],
+        "actual": []
+      }
+    ]
+  }
+}

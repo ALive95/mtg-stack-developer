@@ -1,0 +1,233 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Death trigger (Doomed Traveler)",
+  "engine": "forge@07d4f918",
+  "status": "resolved",
+  "assumptions": [],
+  "warnings": [],
+  "aiDecisions": [],
+  "timeline": [
+    {
+      "action": "actions[0]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "bolt",
+          "name": "Lightning Bolt",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Lightning Bolt [bolt] deals 3 damage to Doomed Traveler [traveler].",
+          "targets": [
+            "traveler"
+          ]
+        }
+      ]
+    }
+  ],
+  "stackBeforeResolving": [
+    {
+      "position": 1,
+      "source": "bolt",
+      "name": "Lightning Bolt",
+      "kind": "spell",
+      "controller": "A",
+      "text": "Lightning Bolt [bolt] deals 3 damage to Doomed Traveler [traveler].",
+      "targets": [
+        "traveler"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "resolved": "Lightning Bolt [bolt]: Lightning Bolt [bolt] deals 3 damage to Doomed Traveler [traveler].",
+      "source": "bolt",
+      "name": "Lightning Bolt",
+      "outcome": "resolved",
+      "stackAfter": [
+        {
+          "position": 1,
+          "source": "traveler",
+          "name": "Doomed Traveler",
+          "kind": "trigger",
+          "controller": "B",
+          "text": "When Doomed Traveler dies, create a 1/1 white Spirit creature token with flying."
+        }
+      ],
+      "changes": {
+        "life": {},
+        "moved": [
+          {
+            "id": "bolt",
+            "name": "Lightning Bolt",
+            "from": "stack",
+            "to": "A's graveyard"
+          },
+          {
+            "id": "traveler",
+            "name": "Doomed Traveler",
+            "from": "B's battlefield",
+            "to": "B's graveyard"
+          }
+        ],
+        "created": []
+      }
+    },
+    {
+      "step": 2,
+      "resolved": "trigger of Doomed Traveler [traveler]: When Doomed Traveler dies, create a 1/1 white Spirit creature token with flying.",
+      "source": "traveler",
+      "name": "Doomed Traveler",
+      "outcome": "resolved",
+      "stackAfter": [],
+      "changes": {
+        "life": {},
+        "moved": [],
+        "created": [
+          {
+            "id": "token1",
+            "name": "Spirit Token",
+            "to": "B's battlefield"
+          }
+        ]
+      }
+    }
+  ],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [
+          {
+            "id": "bolt",
+            "name": "Lightning Bolt"
+          }
+        ],
+        "exile": [],
+        "librarySize": 40
+      },
+      "B": {
+        "life": 20,
+        "battlefield": [
+          {
+            "id": "token1",
+            "name": "Spirit Token",
+            "token": true,
+            "power": 1,
+            "toughness": 1
+          }
+        ],
+        "hand": [],
+        "graveyard": [
+          {
+            "id": "traveler",
+            "name": "Doomed Traveler"
+          }
+        ],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": true
+  },
+  "changes": {
+    "life": {},
+    "moved": [
+      {
+        "id": "bolt",
+        "name": "Lightning Bolt",
+        "from": "A's hand",
+        "to": "A's graveyard"
+      },
+      {
+        "id": "traveler",
+        "name": "Doomed Traveler",
+        "from": "B's battlefield",
+        "to": "B's graveyard"
+      }
+    ],
+    "created": [
+      {
+        "id": "token1",
+        "name": "Spirit Token",
+        "to": "B's battlefield"
+      }
+    ]
+  },
+  "log": [
+    "STACK_ADD: A cast Lightning Bolt targeting [Doomed Traveler [traveler]]",
+    "DAMAGE: Lightning Bolt [bolt] deals 3 damage to Doomed Traveler [traveler].",
+    "STACK_RESOLVE: Lightning Bolt [bolt] deals 3 damage to Doomed Traveler [traveler].",
+    "ZONE_CHANGE: Doomed Traveler [traveler] was put into Graveyard from Battlefield.",
+    "STACK_ADD: B triggered Doomed Traveler",
+    "STACK_RESOLVE: When Doomed Traveler dies, create a 1/1 white Spirit creature token with flying."
+  ],
+  "events": [
+    "CardChangeZone Lightning Bolt (82) : [Hand] -> [Stack]",
+    "SpellAbilityCast A cast Lightning Bolt deals 3 damage to any target.",
+    "CardDamaged Lightning Bolt (82) dealt 3 Normal damage to Doomed Traveler (41)",
+    "SpellResolved Stack resolved Lightning Bolt deals 3 damage to any target.",
+    "CardChangeZone Lightning Bolt (82) : [Stack] -> [Graveyard]",
+    "SpellRemovedFromStack Stack removed Lightning Bolt deals 3 damage to any target.",
+    "CardDestroyed Card destroyed",
+    "CardChangeZone Doomed Traveler (41) : [Battlefield] -> [Graveyard]",
+    "SpellAbilityCast B triggered When Doomed Traveler dies, create a 1/1 white Spirit creature token with flying. [Zone Changer: Doomed Traveler (41)]",
+    "CardChangeZone Spirit Token (85) : [null] -> [Battlefield]",
+    "TokenCreated Token created",
+    "SpellResolved Stack resolved When Doomed Traveler dies, create a 1/1 white Spirit creature token with flying. [Zone Changer: Doomed Traveler (41)]",
+    "SpellRemovedFromStack Stack removed When Doomed Traveler dies, create a 1/1 white Spirit creature token with flying. [Zone Changer: Doomed Traveler (41)]"
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "resolved",
+        "actual": "resolved"
+      },
+      {
+        "what": "stack before resolving (top first)",
+        "ok": true,
+        "expected": [
+          "Lightning Bolt"
+        ],
+        "actual": [
+          "Lightning Bolt"
+        ]
+      },
+      {
+        "what": "battlefield of B",
+        "ok": true,
+        "expected": [
+          "Spirit Token"
+        ],
+        "actual": [
+          "Spirit Token"
+        ]
+      },
+      {
+        "what": "graveyard of A",
+        "ok": true,
+        "expected": [
+          "Lightning Bolt"
+        ],
+        "actual": [
+          "Lightning Bolt"
+        ]
+      },
+      {
+        "what": "graveyard of B",
+        "ok": true,
+        "expected": [
+          "Doomed Traveler"
+        ],
+        "actual": [
+          "Doomed Traveler"
+        ]
+      }
+    ]
+  }
+}

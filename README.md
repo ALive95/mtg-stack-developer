@@ -10,8 +10,9 @@ is © Wizards of the Coast LLC.
 
 ## Status
 
-Phase 0–1 (engine proof of concept on the desktop JVM). Plan: [`docs/plan.md`](docs/plan.md). Notes on Forge's API:
-[`docs/forge-api-notes.md`](docs/forge-api-notes.md).
+Phases 0–3 done: engine proof of concept, Android spike, scenario format and CLI. Plan:
+[`docs/plan.md`](docs/plan.md). Scenario format: [`docs/scenario-format.md`](docs/scenario-format.md).
+Notes on Forge's API: [`docs/forge-api-notes.md`](docs/forge-api-notes.md).
 
 ## Layout
 
@@ -20,7 +21,8 @@ Phase 0–1 (engine proof of concept on the desktop JVM). Plan: [`docs/plan.md`]
 | `forge/` | Forge, git submodule pinned to a fixed commit |
 | `forge-engine/` | Gradle module compiling Forge's `forge-core`, `forge-game`, `forge-ai` from the submodule |
 | `resolver-core/` | Headless resolver (Java 17, no Android dependencies) + TestNG tests |
-| `resolver-cli/` | Command line runner |
+| `resolver-cli/` | Command line runner: `resolve`, `validate`, `abilities`, `search`, `golden` |
+| `scenarios/` | Golden scenarios (`*.json`) and their approved results (`*.result.json`) |
 | `android/app/` | Android app (Phase 2: engine spike, see [`docs/android-spike.md`](docs/android-spike.md)) |
 | `scripts/` | `offline-build.sh`: build and test with plain `javac` |
 | `docs/` | Plan and notes on Forge's API |
@@ -31,6 +33,12 @@ Phase 0–1 (engine proof of concept on the desktop JVM). Plan: [`docs/plan.md`]
 git clone --recurse-submodules --shallow-submodules https://github.com/ALive95/mtg-stack-developer.git
 cd mtg-stack-developer
 ./gradlew :resolver-core:test    # JDK 17+
+```
+
+Run a scenario:
+
+```
+./gradlew :resolver-cli:run --args="resolve scenarios/01-pyromancer-bolt-counterspell.json --text"
 ```
 
 Android: open the folder in Android Studio and run the `app` configuration

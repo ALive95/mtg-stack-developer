@@ -1,0 +1,15 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Stolen Doomed Traveler dies",
+  "description": "B owns the Traveler, A controls it: it goes to B's graveyard, and A (its controller when it died) gets the Spirit.",
+  "players": [
+    { "id": "A", "battlefield": [] },
+    { "id": "B", "battlefield": [ { "id": "traveler", "card": "Doomed Traveler", "controller": "A" } ] }
+  ],
+  "actions": [ { "player": "B", "cast": "Lightning Bolt", "targets": ["traveler"] } ],
+  "expect": {
+    "status": "resolved",
+    "graveyard": { "B": ["Doomed Traveler", "Lightning Bolt"] },
+    "battlefield": { "A": ["Spirit Token"], "B": [] }
+  }
+}

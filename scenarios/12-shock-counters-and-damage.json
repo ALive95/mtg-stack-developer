@@ -1,0 +1,11 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Shock on a 3/3 with 1 damage marked",
+  "description": "Grizzly Bears with a +1/+1 counter and 1 damage already marked die to Shock.",
+  "players": [
+    { "id": "A" },
+    { "id": "B", "battlefield": [ { "id": "bears", "card": "Grizzly Bears", "counters": { "+1/+1": 1 }, "damage": 1 } ] }
+  ],
+  "actions": [ { "player": "A", "cast": "Shock", "targets": ["bears"] } ],
+  "expect": { "status": "resolved", "graveyard": { "B": ["Grizzly Bears"] } }
+}

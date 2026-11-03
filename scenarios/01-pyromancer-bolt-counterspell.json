@@ -1,0 +1,23 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Young Pyromancer, Lightning Bolt, Counterspell",
+  "description": "A bolts B; Young Pyromancer triggers on the cast; B counters the Bolt.",
+  "players": [
+    { "id": "A", "battlefield": [ { "id": "pyro", "card": "Young Pyromancer" } ] },
+    { "id": "B" }
+  ],
+  "actions": [
+    { "id": "bolt", "player": "A", "cast": "Lightning Bolt", "targets": ["B"] },
+    { "id": "cs", "player": "B", "cast": "Counterspell", "targets": ["@bolt"] }
+  ],
+  "expect": {
+    "status": "resolved",
+    "stack": ["Counterspell", "Young Pyromancer", "Lightning Bolt"],
+    "life": { "A": 20, "B": 20 },
+    "battlefield": { "A": ["Young Pyromancer", "Elemental Token"] },
+    "graveyard": { "A": ["Lightning Bolt"], "B": ["Counterspell"] },
+    "countered": ["Lightning Bolt"],
+    "aiDecisions": 0,
+    "assumptions": 0
+  }
+}

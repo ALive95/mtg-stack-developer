@@ -29,6 +29,18 @@ import forge.util.Localizer;
 public final class ForgeBootstrap {
 
     private static volatile boolean initialized;
+    private static CardStorageReader cardReader;
+    private static File resDir;
+
+    /** Forge's res folder in use. */
+    public static File resDir() {
+        return resDir;
+    }
+
+    /** The card script reader (its lazy name index serves "did you mean" suggestions). */
+    public static CardStorageReader cardReader() {
+        return cardReader;
+    }
 
     private ForgeBootstrap() {
     }
@@ -59,6 +71,7 @@ public final class ForgeBootstrap {
             return;
         }
         ForgeBootstrap.workDir = workDir;
+        ForgeBootstrap.resDir = resDir;
         if (!new File(resDir, "cardsfolder").exists()) {
             throw new IllegalArgumentException("Not a Forge res folder: " + resDir);
         }
@@ -74,7 +87,7 @@ public final class ForgeBootstrap {
         t = lap("language + types", t);
 
         // Card and token databases. The StaticData constructor registers itself as StaticData.instance().
-        final CardStorageReader cardReader = new CardStorageReader(res + "cardsfolder", null, loadCardsLazily);
+        cardReader = new CardStorageReader(res + "cardsfolder", null, loadCardsLazily);
         t = lap("card index", t);
         final CardStorageReader tokenReader = new CardStorageReader(res + "tokenscripts", null, false);
         new StaticData(cardReader, tokenReader, null, null,

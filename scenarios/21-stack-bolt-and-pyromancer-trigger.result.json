@@ -1,0 +1,264 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Stack mode: Lightning Bolt with a Young Pyromancer trigger on top",
+  "engine": "forge@07d4f918",
+  "status": "resolved",
+  "assumptions": [],
+  "warnings": [],
+  "aiDecisions": [],
+  "timeline": [
+    {
+      "action": "actions[0]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "lightning-bolt",
+          "name": "Lightning Bolt",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Lightning Bolt [lightning-bolt] deals 3 damage to B.",
+          "targets": [
+            "B"
+          ]
+        }
+      ]
+    },
+    {
+      "action": "actions[1]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "young-pyromancer",
+          "name": "Young Pyromancer",
+          "kind": "trigger",
+          "controller": "A",
+          "text": "Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token."
+        },
+        {
+          "position": 2,
+          "source": "lightning-bolt",
+          "name": "Lightning Bolt",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Lightning Bolt [lightning-bolt] deals 3 damage to B.",
+          "targets": [
+            "B"
+          ]
+        }
+      ]
+    }
+  ],
+  "stackBeforeResolving": [
+    {
+      "position": 1,
+      "source": "young-pyromancer",
+      "name": "Young Pyromancer",
+      "kind": "trigger",
+      "controller": "A",
+      "text": "Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token."
+    },
+    {
+      "position": 2,
+      "source": "lightning-bolt",
+      "name": "Lightning Bolt",
+      "kind": "spell",
+      "controller": "A",
+      "text": "Lightning Bolt [lightning-bolt] deals 3 damage to B.",
+      "targets": [
+        "B"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "resolved": "trigger of Young Pyromancer [young-pyromancer]: Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token.",
+      "source": "young-pyromancer",
+      "name": "Young Pyromancer",
+      "outcome": "resolved",
+      "stackAfter": [
+        {
+          "position": 1,
+          "source": "lightning-bolt",
+          "name": "Lightning Bolt",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Lightning Bolt [lightning-bolt] deals 3 damage to B.",
+          "targets": [
+            "B"
+          ]
+        }
+      ],
+      "changes": {
+        "life": {},
+        "moved": [],
+        "created": [
+          {
+            "id": "token1",
+            "name": "Elemental Token",
+            "to": "A's battlefield"
+          }
+        ]
+      }
+    },
+    {
+      "step": 2,
+      "resolved": "Lightning Bolt [lightning-bolt]: Lightning Bolt [lightning-bolt] deals 3 damage to B.",
+      "source": "lightning-bolt",
+      "name": "Lightning Bolt",
+      "outcome": "resolved",
+      "stackAfter": [],
+      "changes": {
+        "life": {
+          "B": -3
+        },
+        "moved": [
+          {
+            "id": "lightning-bolt",
+            "name": "Lightning Bolt",
+            "from": "stack",
+            "to": "A's graveyard"
+          }
+        ],
+        "created": []
+      }
+    }
+  ],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [
+          {
+            "id": "token1",
+            "name": "Elemental Token",
+            "token": true,
+            "power": 1,
+            "toughness": 1
+          }
+        ],
+        "hand": [],
+        "graveyard": [
+          {
+            "id": "lightning-bolt",
+            "name": "Lightning Bolt"
+          }
+        ],
+        "exile": [],
+        "librarySize": 40
+      },
+      "B": {
+        "life": 17,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": true
+  },
+  "changes": {
+    "life": {
+      "B": -3
+    },
+    "moved": [
+      {
+        "id": "lightning-bolt",
+        "name": "Lightning Bolt",
+        "from": "stack",
+        "to": "A's graveyard"
+      }
+    ],
+    "created": [
+      {
+        "id": "token1",
+        "name": "Elemental Token",
+        "to": "A's battlefield"
+      }
+    ]
+  },
+  "log": [
+    "STACK_ADD: A cast Lightning Bolt targeting [B]",
+    "STACK_ADD: A triggered Young Pyromancer",
+    "STACK_RESOLVE: Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token.",
+    "DAMAGE: Lightning Bolt [lightning-bolt] deals 3 non-combat damage to B.",
+    "LIFE: Life: B 20 > 17",
+    "STACK_RESOLVE: Lightning Bolt [lightning-bolt] deals 3 damage to B."
+  ],
+  "events": [
+    "CardChangeZone Lightning Bolt (81) : [None] -> [Stack]",
+    "SpellAbilityCast A cast Lightning Bolt deals 3 damage to any target.",
+    "SpellAbilityCast A triggered Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token. [Card: null, Activator: null, SpellAbility: null]",
+    "CardChangeZone Elemental Token (84) : [null] -> [Battlefield]",
+    "TokenCreated Token created",
+    "SpellResolved Stack resolved Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token. [Card: null, Activator: null, SpellAbility: null]",
+    "SpellRemovedFromStack Stack removed Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token. [Card: null, Activator: null, SpellAbility: null]",
+    "PlayerDamaged B took 3 damage from Lightning Bolt (81)",
+    "PlayerLivesChanged B's lives changed: 20 -> 17",
+    "SpellResolved Stack resolved Lightning Bolt deals 3 damage to any target.",
+    "CardChangeZone Lightning Bolt (81) : [Stack] -> [Graveyard]",
+    "SpellRemovedFromStack Stack removed Lightning Bolt deals 3 damage to any target."
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "resolved",
+        "actual": "resolved"
+      },
+      {
+        "what": "stack before resolving (top first)",
+        "ok": true,
+        "expected": [
+          "Young Pyromancer",
+          "Lightning Bolt"
+        ],
+        "actual": [
+          "Young Pyromancer",
+          "Lightning Bolt"
+        ]
+      },
+      {
+        "what": "life of B",
+        "ok": true,
+        "expected": 17,
+        "actual": 17
+      },
+      {
+        "what": "battlefield of A",
+        "ok": true,
+        "expected": [
+          "Elemental Token"
+        ],
+        "actual": [
+          "Elemental Token"
+        ]
+      },
+      {
+        "what": "graveyard of A",
+        "ok": true,
+        "expected": [
+          "Lightning Bolt"
+        ],
+        "actual": [
+          "Lightning Bolt"
+        ]
+      },
+      {
+        "what": "number of assumptions",
+        "ok": true,
+        "expected": 0,
+        "actual": 0
+      },
+      {
+        "what": "number of aiDecisions",
+        "ok": true,
+        "expected": 0,
+        "actual": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Deadly Dispute, sacrifice not specified",
+  "description": "The sacrificed permanent does not matter to the effect, so it is assumed paid before this stack.",
+  "players": [ { "id": "A" }, { "id": "B" } ],
+  "actions": [ { "player": "A", "cast": "Deadly Dispute" } ],
+  "expect": { "status": "resolved", "battlefield": { "A": ["Treasure Token"] }, "assumptions": 1 }
+}

@@ -1,0 +1,167 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Fling, sacrificing Grizzly Bears",
+  "engine": "forge@07d4f918",
+  "status": "resolved",
+  "assumptions": [],
+  "warnings": [],
+  "aiDecisions": [],
+  "timeline": [
+    {
+      "action": "actions[0]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "fling",
+          "name": "Fling",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Fling [fling] deals 2 damage to B.",
+          "targets": [
+            "B"
+          ]
+        }
+      ]
+    }
+  ],
+  "stackBeforeResolving": [
+    {
+      "position": 1,
+      "source": "fling",
+      "name": "Fling",
+      "kind": "spell",
+      "controller": "A",
+      "text": "Fling [fling] deals 2 damage to B.",
+      "targets": [
+        "B"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "resolved": "Fling [fling]: Fling [fling] deals 2 damage to B.",
+      "source": "fling",
+      "name": "Fling",
+      "outcome": "resolved",
+      "stackAfter": [],
+      "changes": {
+        "life": {
+          "B": -2
+        },
+        "moved": [
+          {
+            "id": "fling",
+            "name": "Fling",
+            "from": "stack",
+            "to": "A's graveyard"
+          }
+        ],
+        "created": []
+      }
+    }
+  ],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [
+          {
+            "id": "bears",
+            "name": "Grizzly Bears"
+          },
+          {
+            "id": "fling",
+            "name": "Fling"
+          }
+        ],
+        "exile": [],
+        "librarySize": 40
+      },
+      "B": {
+        "life": 18,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": true
+  },
+  "changes": {
+    "life": {
+      "B": -2
+    },
+    "moved": [
+      {
+        "id": "bears",
+        "name": "Grizzly Bears",
+        "from": "A's battlefield",
+        "to": "A's graveyard"
+      },
+      {
+        "id": "fling",
+        "name": "Fling",
+        "from": "A's hand",
+        "to": "A's graveyard"
+      }
+    ],
+    "created": []
+  },
+  "log": [
+    "ZONE_CHANGE: Grizzly Bears [bears] was put into Graveyard from Battlefield.",
+    "STACK_ADD: A cast Fling targeting [B]",
+    "DAMAGE: Fling [fling] deals 2 non-combat damage to B.",
+    "LIFE: Life: B 20 > 18",
+    "STACK_RESOLVE: Fling [fling] deals 2 damage to B."
+  ],
+  "events": [
+    "CardChangeZone Fling (82) : [Hand] -> [Stack]",
+    "CardSacrificed A sacrificed Grizzly Bears (1)",
+    "CardChangeZone Grizzly Bears (1) : [Battlefield] -> [Graveyard]",
+    "SpellAbilityCast A cast As an additional cost to cast this spell, sacrifice a creature.\nFling deals damage equal to the sacrificed creature's power to any target.",
+    "PlayerDamaged B took 2 damage from Fling (82)",
+    "PlayerLivesChanged B's lives changed: 20 -> 18",
+    "SpellResolved Stack resolved As an additional cost to cast this spell, sacrifice a creature.\nFling deals damage equal to the sacrificed creature's power to any target.",
+    "CardChangeZone Fling (82) : [Stack] -> [Graveyard]",
+    "SpellRemovedFromStack Stack removed As an additional cost to cast this spell, sacrifice a creature.\nFling deals damage equal to the sacrificed creature's power to any target."
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "resolved",
+        "actual": "resolved"
+      },
+      {
+        "what": "life of B",
+        "ok": true,
+        "expected": 18,
+        "actual": 18
+      },
+      {
+        "what": "graveyard of A",
+        "ok": true,
+        "expected": [
+          "Fling",
+          "Grizzly Bears"
+        ],
+        "actual": [
+          "Fling",
+          "Grizzly Bears"
+        ]
+      },
+      {
+        "what": "number of assumptions",
+        "ok": true,
+        "expected": 0,
+        "actual": 0
+      }
+    ]
+  }
+}

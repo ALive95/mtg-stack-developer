@@ -1,0 +1,154 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Shock on a 3/3 with 1 damage marked",
+  "engine": "forge@07d4f918",
+  "status": "resolved",
+  "assumptions": [],
+  "warnings": [],
+  "aiDecisions": [],
+  "timeline": [
+    {
+      "action": "actions[0]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "shock",
+          "name": "Shock",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Shock [shock] deals 2 damage to Grizzly Bears [bears].",
+          "targets": [
+            "bears"
+          ]
+        }
+      ]
+    }
+  ],
+  "stackBeforeResolving": [
+    {
+      "position": 1,
+      "source": "shock",
+      "name": "Shock",
+      "kind": "spell",
+      "controller": "A",
+      "text": "Shock [shock] deals 2 damage to Grizzly Bears [bears].",
+      "targets": [
+        "bears"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "resolved": "Shock [shock]: Shock [shock] deals 2 damage to Grizzly Bears [bears].",
+      "source": "shock",
+      "name": "Shock",
+      "outcome": "resolved",
+      "stackAfter": [],
+      "changes": {
+        "life": {},
+        "moved": [
+          {
+            "id": "bears",
+            "name": "Grizzly Bears",
+            "from": "B's battlefield",
+            "to": "B's graveyard"
+          },
+          {
+            "id": "shock",
+            "name": "Shock",
+            "from": "stack",
+            "to": "A's graveyard"
+          }
+        ],
+        "created": []
+      }
+    }
+  ],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [
+          {
+            "id": "shock",
+            "name": "Shock"
+          }
+        ],
+        "exile": [],
+        "librarySize": 40
+      },
+      "B": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [
+          {
+            "id": "bears",
+            "name": "Grizzly Bears"
+          }
+        ],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": true
+  },
+  "changes": {
+    "life": {},
+    "moved": [
+      {
+        "id": "bears",
+        "name": "Grizzly Bears",
+        "from": "B's battlefield",
+        "to": "B's graveyard"
+      },
+      {
+        "id": "shock",
+        "name": "Shock",
+        "from": "A's hand",
+        "to": "A's graveyard"
+      }
+    ],
+    "created": []
+  },
+  "log": [
+    "STACK_ADD: A cast Shock targeting [Grizzly Bears [bears]]",
+    "DAMAGE: Shock [shock] deals 2 damage to Grizzly Bears [bears].",
+    "STACK_RESOLVE: Shock [shock] deals 2 damage to Grizzly Bears [bears].",
+    "ZONE_CHANGE: Grizzly Bears [bears] was put into Graveyard from Battlefield."
+  ],
+  "events": [
+    "CardChangeZone Shock (82) : [Hand] -> [Stack]",
+    "SpellAbilityCast A cast Shock deals 2 damage to any target.",
+    "CardDamaged Shock (82) dealt 2 Normal damage to Grizzly Bears (41)",
+    "SpellResolved Stack resolved Shock deals 2 damage to any target.",
+    "CardChangeZone Shock (82) : [Stack] -> [Graveyard]",
+    "SpellRemovedFromStack Stack removed Shock deals 2 damage to any target.",
+    "CardDestroyed Card destroyed",
+    "CardChangeZone Grizzly Bears (41) : [Battlefield] -> [Graveyard]"
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "resolved",
+        "actual": "resolved"
+      },
+      {
+        "what": "graveyard of B",
+        "ok": true,
+        "expected": [
+          "Grizzly Bears"
+        ],
+        "actual": [
+          "Grizzly Bears"
+        ]
+      }
+    ]
+  }
+}

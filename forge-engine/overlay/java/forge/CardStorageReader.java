@@ -179,6 +179,16 @@ public class CardStorageReader {
         return new String(chars, 0, charIndex);
     }
 
+    /**
+     * [stack-resolver patch] The lookup keys of the lazy name index (lower case, accents stripped,
+     * punctuation as "_"), for "did you mean" suggestions. Empty when cards are loaded eagerly.
+     */
+    public final java.util.Set<String> getLookupKeys() {
+        final java.util.Set<String> keys = new java.util.TreeSet<>(zipEntriesByCardName.keySet());
+        keys.addAll(cardFilesByCardName.keySet());
+        return keys;
+    }
+
     public final CardRules attemptToLoadCard(String cardName) {
         final String transformedName = transformName(StringUtils.stripAccents(cardName));
         if (transformedName.isEmpty()) {

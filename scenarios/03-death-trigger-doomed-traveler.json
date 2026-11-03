@@ -1,0 +1,17 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Death trigger (Doomed Traveler)",
+  "players": [
+    { "id": "A" },
+    { "id": "B", "battlefield": [ { "id": "traveler", "card": "Doomed Traveler" } ] }
+  ],
+  "actions": [
+    { "id": "bolt", "player": "A", "cast": "Lightning Bolt", "targets": ["traveler"] }
+  ],
+  "expect": {
+    "status": "resolved",
+    "stack": ["Lightning Bolt"],
+    "battlefield": { "B": ["Spirit Token"] },
+    "graveyard": { "A": ["Lightning Bolt"], "B": ["Doomed Traveler"] }
+  }
+}

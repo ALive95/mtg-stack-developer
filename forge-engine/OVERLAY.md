@@ -21,4 +21,4 @@ submodule to a newer Forge commit).
 
 | File | Why | Upstream |
 |---|---|---|
-| `forge/CardStorageReader.java` | Lazy card loading reads a prebuilt card name index (`cardsfolder.idx`, written at build time by `stackresolver.core.tools.CardNameIndexTool`) instead of parsing all ~34,000 scripts at startup. On the Android emulator the parse took 239 s; reading the index takes ~0.1 s on the JVM. | To be proposed to Forge as a pull request. |
+| `forge/CardStorageReader.java` | Lazy card loading reads a prebuilt card name index (`cardsfolder.idx`, written at build time by `stackresolver.core.tools.CardNameIndexTool`) instead of parsing all ~34,000 scripts at startup. On the Android emulator the parse took 239 s; reading the index takes ~0.1 s on the JVM. Also `getLookupKeys()`, used for "did you mean" suggestions on misspelled card names. | To be proposed to Forge as a pull request (the index part). |

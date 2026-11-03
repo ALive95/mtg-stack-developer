@@ -1,0 +1,91 @@
+{
+  "format": "stack-result/1",
+  "scenario": "A sorcery cannot be cast with a spell on the stack",
+  "engine": "forge@07d4f918",
+  "status": "invalid_scenario",
+  "problems": [
+    {
+      "path": "actions[1]",
+      "message": "Lava Spike [lava-spike] cannot be cast now (timing, zone or a restriction); set options.checkTiming to false to allow it anyway"
+    }
+  ],
+  "assumptions": [],
+  "warnings": [],
+  "aiDecisions": [],
+  "timeline": [
+    {
+      "action": "actions[0]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "lightning-bolt",
+          "name": "Lightning Bolt",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Lightning Bolt [lightning-bolt] deals 3 damage to B.",
+          "targets": [
+            "B"
+          ]
+        }
+      ]
+    }
+  ],
+  "stackBeforeResolving": [],
+  "steps": [],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [
+          {
+            "id": "lava-spike",
+            "name": "Lava Spike"
+          }
+        ],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      },
+      "B": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": false
+  },
+  "changes": {
+    "life": {},
+    "moved": [
+      {
+        "id": "lightning-bolt",
+        "name": "Lightning Bolt",
+        "from": "A's hand",
+        "to": "stack"
+      }
+    ],
+    "created": []
+  },
+  "log": [
+    "STACK_ADD: A cast Lightning Bolt targeting [B]"
+  ],
+  "events": [
+    "CardChangeZone Lightning Bolt (81) : [Hand] -> [Stack]",
+    "SpellAbilityCast A cast Lightning Bolt deals 3 damage to any target."
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "invalid_scenario",
+        "actual": "invalid_scenario"
+      }
+    ]
+  }
+}

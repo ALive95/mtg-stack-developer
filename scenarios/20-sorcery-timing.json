@@ -1,0 +1,10 @@
+{
+  "format": "stack-scenario/1",
+  "name": "A sorcery cannot be cast with a spell on the stack",
+  "players": [ { "id": "A" }, { "id": "B" } ],
+  "actions": [
+    { "player": "A", "cast": "Lightning Bolt", "targets": ["B"] },
+    { "player": "A", "cast": "Lava Spike", "targets": ["B"] }
+  ],
+  "expect": { "status": "invalid_scenario" }
+}

@@ -1,0 +1,91 @@
+package stackresolver.core.util;
+
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+
+/** Small text helpers: normalized comparison and "did you mean" suggestions. */
+public final class Names {
+    private Names() {
+    }
+
+    /** Lower case, accents stripped, apostrophes dropped, other punctuation and spaces collapsed to one space. */
+    public static String normalize(final String s) {
+        final String noAccents = Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        final StringBuilder b = new StringBuilder();
+        boolean space = false;
+        for (final char c0 : noAccents.toLowerCase(Locale.ROOT).toCharArray()) {
+            if (c0 == '\'' || c0 == '’') {
+                continue;
+            }
+            if (Character.isLetterOrDigit(c0)) {
+                if (space && b.length() > 0) {
+                    b.append(' ');
+                }
+                b.append(c0);
+                space = false;
+            } else {
+                space = true;
+            }
+        }
+        return b.toString();
+    }
+
+    public static int distance(final String a, final String b) {
+        final int[] prev = new int[b.length() + 1];
+        final int[] cur = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) {
+            prev[j] = j;
+        }
+        for (int i = 1; i <= a.length(); i++) {
+            cur[0] = i;
+            for (int j = 1; j <= b.length(); j++) {
+                final int cost = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
+                cur[j] = Math.min(Math.min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost);
+            }
+            System.arraycopy(cur, 0, prev, 0, cur.length);
+        }
+        return prev[b.length()];
+    }
+
+    /**
+     * Up to {@code max} candidates close to {@code wanted} (by edit distance on normalized text,
+     * prefix matches first), or an empty list if nothing is reasonably close.
+     */
+    public static List<String> suggest(final String wanted, final Collection<String> candidates, final int max) {
+        final String w = normalize(wanted);
+        final int limit = Math.max(2, w.length() / 3);
+        record Scored(String name, int score) {
+        }
+        final List<Scored> scored = new ArrayList<>();
+        for (final String c : candidates) {
+            final String n = normalize(c);
+            final int d = n.startsWith(w) ? 0 : distance(w, n.length() > w.length() + limit ? n.substring(0, w.length()) : n)
+                    + (n.length() > w.length() + limit ? 1 : 0);
+            if (d <= limit) {
+                scored.add(new Scored(c, d));
+            }
+        }
+        scored.sort(Comparator.comparingInt(Scored::score).thenComparing(Scored::name));
+        final List<String> out = new ArrayList<>();
+        for (final Scored s : scored) {
+            if (out.size() >= max) {
+                break;
+            }
+            out.add(s.name());
+        }
+        return out;
+    }
+
+    /** " (did you mean X or Y?)" or "". */
+    public static String didYouMean(final String wanted, final Collection<String> candidates) {
+        final List<String> s = suggest(wanted, candidates, 3);
+        if (s.isEmpty()) {
+            return "";
+        }
+        return " (did you mean " + String.join(" or ", s.stream().map(x -> "\"" + x + "\"").toList()) + "?)";
+    }
+}

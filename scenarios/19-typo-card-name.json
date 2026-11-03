@@ -1,0 +1,7 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Misspelled card name",
+  "players": [ { "id": "A", "battlefield": [ "Yung Pyromancer" ] }, { "id": "B" } ],
+  "actions": [],
+  "expect": { "status": "invalid_scenario" }
+}

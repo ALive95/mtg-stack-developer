@@ -1,0 +1,45 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Grapeshot after two spells this turn",
+  "description": "Two Shocks earlier this turn (prelude): storm makes two copies; the AI chooses their targets.",
+  "players": [
+    {
+      "id": "A"
+    },
+    {
+      "id": "B"
+    }
+  ],
+  "prelude": [
+    {
+      "player": "A",
+      "cast": "Shock",
+      "targets": [
+        "B"
+      ]
+    },
+    {
+      "player": "A",
+      "cast": "Shock",
+      "targets": [
+        "B"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "player": "A",
+      "cast": "Grapeshot",
+      "targets": [
+        "B"
+      ]
+    }
+  ],
+  "expect": {
+    "status": "resolved",
+    "stack": [
+      "Grapeshot",
+      "Grapeshot"
+    ]
+  }
+}

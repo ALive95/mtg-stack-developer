@@ -1,0 +1,136 @@
+{
+  "format": "stack-result/1",
+  "scenario": "Burst Lightning, kicked",
+  "engine": "forge@07d4f918",
+  "status": "resolved",
+  "assumptions": [],
+  "warnings": [],
+  "aiDecisions": [],
+  "timeline": [
+    {
+      "action": "actions[0]",
+      "stack": [
+        {
+          "position": 1,
+          "source": "burst-lightning",
+          "name": "Burst Lightning",
+          "kind": "spell",
+          "controller": "A",
+          "text": "Burst Lightning [burst-lightning] deals 4 damage to B.",
+          "targets": [
+            "B"
+          ]
+        }
+      ]
+    }
+  ],
+  "stackBeforeResolving": [
+    {
+      "position": 1,
+      "source": "burst-lightning",
+      "name": "Burst Lightning",
+      "kind": "spell",
+      "controller": "A",
+      "text": "Burst Lightning [burst-lightning] deals 4 damage to B.",
+      "targets": [
+        "B"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "resolved": "Burst Lightning [burst-lightning]: Burst Lightning [burst-lightning] deals 4 damage to B.",
+      "source": "burst-lightning",
+      "name": "Burst Lightning",
+      "outcome": "resolved",
+      "stackAfter": [],
+      "changes": {
+        "life": {
+          "B": -4
+        },
+        "moved": [
+          {
+            "id": "burst-lightning",
+            "name": "Burst Lightning",
+            "from": "stack",
+            "to": "A's graveyard"
+          }
+        ],
+        "created": []
+      }
+    }
+  ],
+  "final": {
+    "players": {
+      "A": {
+        "life": 20,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [
+          {
+            "id": "burst-lightning",
+            "name": "Burst Lightning"
+          }
+        ],
+        "exile": [],
+        "librarySize": 40
+      },
+      "B": {
+        "life": 16,
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [],
+        "exile": [],
+        "librarySize": 40
+      }
+    },
+    "stackEmpty": true
+  },
+  "changes": {
+    "life": {
+      "B": -4
+    },
+    "moved": [
+      {
+        "id": "burst-lightning",
+        "name": "Burst Lightning",
+        "from": "A's hand",
+        "to": "A's graveyard"
+      }
+    ],
+    "created": []
+  },
+  "log": [
+    "STACK_ADD: A cast Burst Lightning targeting [B]",
+    "DAMAGE: Burst Lightning [burst-lightning] deals 4 non-combat damage to B.",
+    "LIFE: Life: B 20 > 16",
+    "STACK_RESOLVE: Burst Lightning [burst-lightning] deals 4 damage to B."
+  ],
+  "events": [
+    "CardChangeZone Burst Lightning (81) : [Hand] -> [Stack]",
+    "SpellAbilityCast A cast Burst Lightning deals 2 damage to any target. If Burst Lightning was kicked, it deals 4 damage instead.",
+    "PlayerDamaged B took 4 damage from Burst Lightning (81)",
+    "PlayerLivesChanged B's lives changed: 20 -> 16",
+    "SpellResolved Stack resolved Burst Lightning deals 2 damage to any target. If Burst Lightning was kicked, it deals 4 damage instead.",
+    "CardChangeZone Burst Lightning (81) : [Stack] -> [Graveyard]",
+    "SpellRemovedFromStack Stack removed Burst Lightning deals 2 damage to any target. If Burst Lightning was kicked, it deals 4 damage instead."
+  ],
+  "expect": {
+    "passed": true,
+    "checks": [
+      {
+        "what": "status",
+        "ok": true,
+        "expected": "resolved",
+        "actual": "resolved"
+      },
+      {
+        "what": "life of B",
+        "ok": true,
+        "expected": 16,
+        "actual": 16
+      }
+    ]
+  }
+}

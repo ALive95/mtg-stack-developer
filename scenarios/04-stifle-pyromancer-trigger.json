@@ -1,0 +1,20 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Stifle the Young Pyromancer trigger",
+  "description": "A bolts B; B Stifles the Pyromancer trigger (a stack object that no action created).",
+  "players": [
+    { "id": "A", "battlefield": [ { "id": "pyro", "card": "Young Pyromancer" } ] },
+    { "id": "B" }
+  ],
+  "actions": [
+    { "id": "bolt", "player": "A", "cast": "Lightning Bolt", "targets": ["B"] },
+    { "id": "stifle", "player": "B", "cast": "Stifle", "targets": ["stack:pyro"] }
+  ],
+  "expect": {
+    "status": "resolved",
+    "stack": ["Stifle", "Young Pyromancer", "Lightning Bolt"],
+    "countered": ["Young Pyromancer"],
+    "battlefield": { "A": ["Young Pyromancer"] },
+    "life": { "B": 17 }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Lightning Bolt on Bonecrusher Giant",
+  "description": "Targeting the Giant triggers it: 2 damage to the Bolt's controller, above the Bolt.",
+  "players": [
+    { "id": "A" },
+    { "id": "B", "battlefield": [ { "id": "giant", "card": "Bonecrusher Giant" } ] }
+  ],
+  "actions": [ { "player": "A", "cast": "Lightning Bolt", "targets": ["giant"] } ],
+  "expect": {
+    "status": "resolved",
+    "stack": ["Bonecrusher Giant", "Lightning Bolt"],
+    "life": { "A": 18 },
+    "graveyard": { "B": ["Bonecrusher Giant"] }
+  }
+}

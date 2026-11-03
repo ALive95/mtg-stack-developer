@@ -1,0 +1,8 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Fling without naming the sacrificed creature",
+  "description": "Fling's damage depends on the sacrificed creature, so the run asks for it.",
+  "players": [ { "id": "A", "battlefield": [ { "id": "bears", "card": "Grizzly Bears" } ] }, { "id": "B" } ],
+  "actions": [ { "player": "A", "cast": "Fling", "targets": ["B"] } ],
+  "expect": { "status": "needs_input" }
+}

@@ -1,0 +1,8 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Fire // Ice: cast Ice at an unspecified permanent",
+  "description": "Split card half, a generic target, and a draw from an unknown library.",
+  "players": [ { "id": "A" }, { "id": "B" } ],
+  "actions": [ { "player": "A", "cast": "Fire // Ice", "face": "Ice", "targets": ["?"] } ],
+  "expect": { "status": "resolved", "graveyard": { "A": ["Fire // Ice"] } }
+}
