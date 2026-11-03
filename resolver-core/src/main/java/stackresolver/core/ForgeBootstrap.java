@@ -87,6 +87,7 @@ public final class ForgeBootstrap {
         t = lap("language + types", t);
 
         // Card and token databases. The StaticData constructor registers itself as StaticData.instance().
+        CardStorageReader.setFileIndexCache(nameCacheFile(resDir));
         cardReader = new CardStorageReader(res + "cardsfolder", null, loadCardsLazily);
         t = lap("card index", t);
         final CardStorageReader tokenReader = new CardStorageReader(res + "tokenscripts", null, false);
@@ -145,6 +146,18 @@ public final class ForgeBootstrap {
             }
         }
         languageAndTypesLoaded = true;
+    }
+
+    /**
+     * Where the card name index of a loose cards folder is cached (desktop): the
+     * {@code stackresolver.cache} system property, or {@code ~/.stack-resolver}, one file per
+     * Forge version and res folder. Not used when the cards come in a zip with a prebuilt index.
+     */
+    static File nameCacheFile(final File resDir) {
+        final String dir = System.getProperty("stackresolver.cache",
+                new File(System.getProperty("user.home"), ".stack-resolver").getPath());
+        final String key = Resolver.FORGE_COMMIT + "-" + Integer.toHexString(resDir.getAbsolutePath().hashCode());
+        return new File(dir, "cardsfolder-" + key + ".idx");
     }
 
     private static File workDir;

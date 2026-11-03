@@ -114,7 +114,19 @@ public class CardStorageReader {
             zipEntriesByCardName = zip == null ? Collections.emptyNavigableMap()
                     : prebuilt != null ? prebuilt
                     : buildCardNameIndex(getZipEntries(), this::loadCard);
-            cardFilesByCardName = buildCardNameIndex(collectCardFiles(new ArrayList<>(), cardsfolder), this::loadCard);
+            // [stack-resolver patch] For loose script files (desktop), the index is cached in a file
+            // (see setFileIndexCache): parsing every script takes minutes on some Windows machines.
+            final List<File> files = collectCardFiles(new ArrayList<>(), cardsfolder);
+            final File cache = fileIndexCache;
+            final NavigableMap<String, File> cached = cache == null || files.isEmpty() ? null : readFileIndex(cache, files.size());
+            if (cached != null) {
+                cardFilesByCardName = cached;
+            } else {
+                cardFilesByCardName = buildCardNameIndex(files, this::loadCard);
+                if (cache != null && !files.isEmpty()) {
+                    writeFileIndex(cache, files.size());
+                }
+            }
         } else {
             zipEntriesByCardName = Collections.emptyNavigableMap();
             cardFilesByCardName = Collections.emptyNavigableMap();
@@ -298,6 +310,73 @@ public class CardStorageReader {
         }
         sw.stop();
         System.out.printf("Lazy card database: read prebuilt index of %d card names in %d ms%n", index.size(), sw.getTime());
+        return index;
+    }
+    // Cached index for loose script files: header "#forge-card-file-index v1 <number of .txt files>",
+    // then "<lookup key>\t<path relative to the cards folder, with '/'>" per name.
+
+    private static final String FILE_INDEX_HEADER = "#forge-card-file-index v1 ";
+    private static volatile File fileIndexCache;
+
+    /**
+     * Where lazy readers over loose script files cache their name index (null: no cache). The cache
+     * is used only when the number of script files matches; give each Forge version its own file.
+     */
+    public static void setFileIndexCache(final File cacheFile) {
+        fileIndexCache = cacheFile;
+    }
+
+    private void writeFileIndex(final File out, final int fileCount) {
+        final File dir = out.getAbsoluteFile().getParentFile();
+        if (dir != null && !dir.isDirectory() && !dir.mkdirs()) {
+            return;
+        }
+        final String base = cardsfolder.getAbsolutePath();
+        final File tmp = new File(out.getPath() + ".tmp");
+        try (Writer w = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(tmp), charset))) {
+            w.write(FILE_INDEX_HEADER + fileCount + "\n");
+            for (Map.Entry<String, File> e : cardFilesByCardName.entrySet()) {
+                final String abs = e.getValue().getAbsolutePath();
+                final String rel = abs.startsWith(base) ? abs.substring(base.length() + 1) : abs;
+                w.write(e.getKey() + "\t" + rel.replace(File.separatorChar, '/') + "\n");
+            }
+        } catch (final IOException e) {
+            System.err.println("Cannot write card name cache " + out + ": " + e);
+            return;
+        }
+        if (!tmp.renameTo(out)) {
+            out.delete();
+            tmp.renameTo(out);
+        }
+    }
+
+    private NavigableMap<String, File> readFileIndex(final File indexFile, final int fileCount) {
+        if (!indexFile.isFile()) {
+            return null;
+        }
+        final StopWatch sw = new StopWatch();
+        sw.start();
+        final NavigableMap<String, File> index = new TreeMap<>();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(indexFile), charset))) {
+            final String header = r.readLine();
+            if (header == null || !header.startsWith(FILE_INDEX_HEADER)
+                    || Integer.parseInt(header.substring(FILE_INDEX_HEADER.length()).trim()) != fileCount) {
+                System.err.println("Card name cache " + indexFile + " does not match the cards folder, rebuilding it");
+                return null;
+            }
+            String line;
+            while ((line = r.readLine()) != null) {
+                final int tab = line.indexOf('\t');
+                if (tab > 0) {
+                    index.put(line.substring(0, tab), new File(cardsfolder, line.substring(tab + 1)));
+                }
+            }
+        } catch (final IOException | RuntimeException e) {
+            System.err.println("Cannot read card name cache " + indexFile + ": " + e + ", rebuilding it");
+            return null;
+        }
+        sw.stop();
+        System.out.printf("Lazy card database: read cached index of %d card names in %d ms%n", index.size(), sw.getTime());
         return index;
     }
     // ---- end of patch ----------------------------------------------------------------------------
