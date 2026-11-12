@@ -1,212 +1,122 @@
 package stackresolver.app
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-
-/** State kept outside the activity, so it survives rotation (the engine is process-wide anyway). */
-object SpikeState {
-    val lines = mutableStateListOf<Line>()
-    val results = mutableStateListOf<ScenarioResult>()
-    var running by mutableStateOf(false)
-    var error by mutableStateOf<String?>(null)
-    var lazy by mutableStateOf(true)
-}
+import stackresolver.app.ui.AboutScreen
+import stackresolver.app.ui.EngineCheckScreen
+import stackresolver.app.ui.ExamplesScreen
+import stackresolver.app.ui.ImportDialog
+import stackresolver.app.ui.MainScreen
+import stackresolver.app.ui.MenuActions
+import stackresolver.app.ui.SaveDialog
+import stackresolver.app.ui.SavedScreen
+import stackresolver.app.ui.StackTheme
 
 class MainActivity : ComponentActivity() {
+    private val vm: AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleIntent(intent)
         setContent {
-            val dark = isSystemInDarkTheme()
-            MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
-                Surface(Modifier.fillMaxSize()) {
-                    SpikeScreen(onRun = ::run, onCopy = ::copyReport)
-                }
-            }
+            StackTheme { App(vm) }
         }
     }
 
-    private fun run() {
-        if (SpikeState.running) return
-        SpikeState.running = true
-        SpikeState.error = null
-        SpikeState.lines.clear()
-        SpikeState.results.clear()
-        val ui = { l: Line -> SpikeRunner.logLine(l); runOnUiThread { SpikeState.lines += l } }
-        val runner = SpikeRunner(applicationContext, ui)
-        runner.deviceInfo().forEach(ui)
-        // Forge recurses deeply in places: give the engine thread a large stack.
-        Thread(null, {
-            try {
-                val res = runner.unpackResources()
-                runner.loadForge(res, SpikeState.lazy)
-                val results = runner.runScenarios()
-                runOnUiThread { SpikeState.results += results }
-            } catch (t: Throwable) {
-                android.util.Log.e(SpikeRunner.TAG, "spike failed", t)
-                runOnUiThread { SpikeState.error = t.stackTraceToString() }
-            } finally {
-                runOnUiThread { SpikeState.running = false }
-            }
-        }, "forge-engine", 64L * 1024 * 1024).start()
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
     }
 
-    /** Puts the whole report on the clipboard, to paste into the chat with Claude. */
-    private fun copyReport() {
-        val text = buildString {
-            appendLine("Stack Resolver spike report")
-            SpikeState.lines.forEach { appendLine("${it.label}: ${it.value}") }
-            SpikeState.error?.let { appendLine("ERROR:"); appendLine(it) }
-            SpikeState.results.forEach { r ->
-                appendLine()
-                appendLine("== ${r.name}")
-                r.checks.forEach { appendLine("  $it") }
-            }
-        }
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("spike report", text))
-        Toast.makeText(this, "Report copied", Toast.LENGTH_SHORT).show()
+    /** A scenario shared to the app (text) or opened with it (a .json file). */
+    private fun handleIntent(intent: Intent?) {
+        val text = when (intent?.action) {
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+            Intent.ACTION_VIEW -> intent.data?.let { readUri(it) }
+            else -> null
+        } ?: return
+        vm.load(text, "Imported")
     }
-}
 
-private val Pass = Color(0xFF2E7D32)
-private val Fail = Color(0xFFC62828)
+    fun readUri(uri: Uri): String? = try {
+        contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() }
+    } catch (e: Exception) {
+        vm.message = "Could not read the file: ${e.message}"
+        null
+    }
 
-@Composable
-fun SpikeScreen(onRun: () -> Unit, onCopy: () -> Unit) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item {
-            Column(Modifier.padding(top = 16.dp)) {
-                Text("Stack Resolver", style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    "Engine spike (Phase 2): runs the Phase 1 scenarios with the Forge rules engine on this device.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
+    fun share(subject: String, text: String) {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, text)
         }
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(
-                    checked = SpikeState.lazy,
-                    onCheckedChange = { SpikeState.lazy = it },
-                    enabled = !SpikeState.running && SpikeState.lines.isEmpty(),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text("Lazy card loading", style = MaterialTheme.typography.bodyMedium)
-            }
+        startActivity(Intent.createChooser(send, subject))
+    }
+
+    fun openUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: Exception) {
+            vm.message = "No browser to open $url"
         }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onRun, enabled = !SpikeState.running) {
-                    Text(if (SpikeState.lines.isEmpty()) "Run" else "Run again")
-                }
-                OutlinedButton(onClick = onCopy, enabled = !SpikeState.running && SpikeState.lines.isNotEmpty()) {
-                    Text("Copy report")
-                }
-                if (SpikeState.running) CircularProgressIndicator(Modifier.padding(start = 8.dp))
-            }
-        }
-        items(SpikeState.lines) { line -> LineRow(line) }
-        SpikeState.error?.let { err ->
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    SelectionContainer {
-                        Text(err, color = Fail, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
-                            modifier = Modifier.padding(12.dp))
-                    }
-                }
-            }
-        }
-        items(SpikeState.results) { r -> ScenarioCard(r) }
-        item { Spacer(Modifier.padding(bottom = 24.dp)) }
     }
 }
 
 @Composable
-private fun LineRow(line: Line) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        Text(
-            when (line.ok) { true -> "✓"; false -> "!"; null -> "·" },
-            color = when (line.ok) { true -> Pass; false -> Fail; null -> MaterialTheme.colorScheme.onSurfaceVariant },
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.width(20.dp),
+private fun App(vm: AppViewModel) {
+    val activity = androidx.compose.ui.platform.LocalContext.current as MainActivity
+    var saving by remember { mutableStateOf(false) }
+    var importing by remember { mutableStateOf(false) }
+    val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            activity.readUri(uri)?.let { vm.load(it, uri.lastPathSegment ?: "Imported") }
+            importing = false
+        }
+    }
+    val menu = MenuActions(
+        onNew = { vm.newSituation() },
+        onExamples = { vm.screen = Screen.EXAMPLES },
+        onSaved = { vm.screen = Screen.SAVED },
+        onShare = { activity.share(vm.situation.name.ifBlank { "Stack" } + ".json", vm.exportJson()) },
+        onImport = { importing = true },
+        onReport = { activity.share("Stack Resolver: wrong result?", vm.reportText()) },
+        onAbout = { vm.screen = Screen.ABOUT },
+    )
+    BackHandler(enabled = vm.screen != Screen.MAIN) {
+        vm.screen = if (vm.screen == Screen.ENGINE_CHECK) Screen.ABOUT else Screen.MAIN
+    }
+    BackHandler(enabled = vm.screen == Screen.MAIN && (vm.query.isNotEmpty() || vm.searchTarget != SearchTarget.Stack)) { vm.clearSearch() }
+    BackHandler(enabled = vm.screen == Screen.MAIN && vm.query.isEmpty() && vm.resolution != null) { vm.backToEditing() }
+    when (vm.screen) {
+        Screen.MAIN -> MainScreen(vm, menu)
+        Screen.EXAMPLES -> ExamplesScreen(vm)
+        Screen.SAVED -> SavedScreen(vm, onSave = { saving = true })
+        Screen.ABOUT -> AboutScreen(vm, onOpenUrl = activity::openUrl)
+        Screen.ENGINE_CHECK -> EngineCheckScreen(vm)
+    }
+    if (saving) {
+        SaveDialog(vm.situation.name, onSave = { vm.save(it); saving = false; vm.screen = Screen.MAIN }, onDismiss = { saving = false })
+    }
+    if (importing) {
+        ImportDialog(
+            onImport = { vm.load(it, "Imported"); importing = false },
+            onOpenFile = { openFile.launch(arrayOf("application/json", "text/plain", "*/*")) },
+            onDismiss = { importing = false },
         )
-        Column {
-            Text(line.label, style = MaterialTheme.typography.labelLarge)
-            Text(line.value, style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-}
-
-@Composable
-private fun ScenarioCard(r: ScenarioResult) {
-    var open by remember { mutableStateOf(false) }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text(r.name, style = MaterialTheme.typography.titleMedium)
-            Text(
-                if (r.passed) "PASSED" else "FAILED",
-                color = if (r.passed) Pass else Fail,
-                fontWeight = FontWeight.Bold,
-            )
-            Text("Stack before resolving (top first):", style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(top = 8.dp))
-            r.stack.forEachIndexed { i, s -> Text("${i + 1}. $s", style = MaterialTheme.typography.bodySmall) }
-            Text("Checks:", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-            r.checks.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
-            TextButton(onClick = { open = !open }) { Text(if (open) "Hide game log" else "Show game log") }
-            if (open) {
-                SelectionContainer {
-                    Text(r.log.joinToString("\n"), fontFamily = FontFamily.Monospace, fontSize = 11.sp)
-                }
-            }
-        }
     }
 }

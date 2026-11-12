@@ -1,4 +1,4 @@
-// Phase 2 engine spike: runs the Phase 1 scenarios on the device and shows timings and results.
+// The Android app (Phase 5): a visual stack of cards, resolved step by step by the Forge engine on the device.
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,19 +11,19 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "stackresolver.app.spike"
+        applicationId = "stackresolver.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1-spike"
+        versionCode = 2
+        versionName = "0.2.0-dev"
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Phase 2 only: sign release builds with the local debug key so they install on the
-            // emulator for speed measurements (debuggable builds run much slower). The real
-            // upload key and Play App Signing come in Phase 7.
+            // Until Phase 7: sign release builds with the local debug key so they install on the
+            // emulator and phones for testing (debuggable builds run ~15x slower). The real
+            // upload key and Play App Signing come with the Play release.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -56,6 +56,14 @@ android {
     }
 
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/forgeAssets"))
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/exampleAssets"))
+}
+
+// Unit tests (src/test): the app's model on the JVM against the real engine, with TestNG like resolver-core.
+tasks.withType<Test>().configureEach {
+    useTestNG()
+    systemProperty("forge.res", rootProject.file("forge/forge-gui/res").absolutePath)
+    maxHeapSize = "2g"
 }
 
 kotlin {
@@ -71,10 +79,24 @@ dependencies {
 
     implementation(platform("androidx.compose:compose-bom:2025.08.00"))
     implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    testImplementation("org.testng:testng:7.10.2")
+}
+
+// Built-in examples: the golden scenarios (without their approved results), as assets/examples/*.json.
+val exampleAssets by tasks.registering(Copy::class) {
+    from(rootProject.file("scenarios")) {
+        include("*.json")
+        exclude("*.result.json")
+    }
+    into(layout.buildDirectory.dir("generated/exampleAssets/examples"))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -156,4 +178,4 @@ val forgeResAsset by tasks.registering(Zip::class) {
     }
 }
 
-tasks.named("preBuild") { dependsOn(forgeResAsset) }
+tasks.named("preBuild") { dependsOn(forgeResAsset, exampleAssets) }
