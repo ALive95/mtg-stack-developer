@@ -175,7 +175,7 @@ public final class PutPlayer {
     }
 
     /** Whether the ability's script refers to the event that triggered it (TriggeredCard, TriggeredSpellAbility, ...). */
-    private static boolean usesTriggeringObjects(final SpellAbility sa) {
+    public static boolean usesTriggeringObjects(final SpellAbility sa) {
         for (SpellAbility s = sa; s != null; s = s.getSubAbility()) {
             for (final String v : s.getMapParams().values()) {
                 if (v != null && v.contains("Triggered")) {

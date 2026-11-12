@@ -99,6 +99,7 @@ public final class Resolver {
         final JsonArray timeline = new JsonArray();
         final JsonArray steps = new JsonArray();
         JsonArray stackBefore = new JsonArray();
+        JsonObject boardBefore = null;
         int preludeEvents = 0;
         int preludeLog = 0;
         final Map<String, String> zonesBefore = new HashMap<>();
@@ -130,7 +131,7 @@ public final class Resolver {
                 } else if (a instanceof Scenario.Resolve r) {
                     int n = r.count();
                     while ((n < 0 || n-- > 0) && StepRunner.canContinue(ctx)) {
-                        steps.add(resolveStep(ctx, steps.size() + 1));
+                        steps.add(resolveStep(ctx, steps.size() + 1, s.options().boards()));
                     }
                 }
                 final JsonObject t = new JsonObject();
@@ -139,8 +140,11 @@ public final class Resolver {
                 timeline.add(t);
             }
             stackBefore = stack(ctx);
+            if (s.options().boards()) {
+                boardBefore = finalState(ctx);
+            }
             while (StepRunner.canContinue(ctx)) {
-                steps.add(resolveStep(ctx, steps.size() + 1));
+                steps.add(resolveStep(ctx, steps.size() + 1, s.options().boards()));
             }
             status = afterChecks(ctx);
             if (s.options().strict() && !ctx.decisions.all().isEmpty() && status == Status.RESOLVED) {
@@ -195,6 +199,9 @@ public final class Resolver {
         if (ctx.game != null) {
             out.add("timeline", timeline);
             out.add("stackBeforeResolving", stackBefore);
+            if (boardBefore != null) {
+                out.add("boardBeforeResolving", boardBefore);
+            }
             out.add("steps", steps);
             out.add("final", finalState(ctx));
             out.add("changes", changes(ctx, zonesBefore, lifeBefore));
@@ -360,13 +367,16 @@ public final class Resolver {
     }
 
     /** Resolves the top object and describes the step, including what it changed on the board. */
-    private static JsonObject resolveStep(final RunContext ctx, final int n) {
+    private static JsonObject resolveStep(final RunContext ctx, final int n, final boolean board) {
         final Map<String, String> zones = new HashMap<>();
         snapshotZones(ctx, zones);
         final Map<String, Integer> life = new LinkedHashMap<>();
         ctx.players.forEach((id, p) -> life.put(id, p.getLife()));
         final JsonObject o = step(ctx, StepRunner.resolveNext(ctx), n);
         o.add("changes", changes(ctx, zones, life));
+        if (board) {
+            o.add("board", finalState(ctx));
+        }
         return o;
     }
 

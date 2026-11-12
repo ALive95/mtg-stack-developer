@@ -12,6 +12,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import stackresolver.core.Abilities;
+import stackresolver.core.CardCatalog;
 import stackresolver.core.ForgeBootstrap;
 import stackresolver.core.Golden;
 import stackresolver.core.Resolver;
@@ -27,7 +28,8 @@ import stackresolver.core.scenario.ScenarioParser;
  * resolve &lt;scenario.json | -&gt; [--text]   run a scenario, print the result (JSON, or a readable summary)
  * validate &lt;scenario.json&gt;               check a scenario's structure and references without running it
  * abilities "&lt;card name&gt;"                how a card can be cast or activated, in scenario terms
- * search &lt;text&gt;                          card names close to the text
+ * search &lt;text&gt;                          card names for a search box (what the app's search shows)
+ * card "&lt;card name&gt;"                    the card as the app sees it: characteristics and stack options
  * golden [folder] [--approve]            run the golden scenarios (default: scenarios/)
  * poc                                    the Phase 1 scenarios with timings
  *
@@ -97,7 +99,13 @@ public final class Main {
             }
             case "search" -> {
                 need(args, 2);
-                CardLookup.search(String.join(" ", args.subList(1, args.size())), 10).forEach(OUT::println);
+                CardCatalog.search(String.join(" ", args.subList(1, args.size())), 15).forEach(OUT::println);
+            }
+            case "card" -> {
+                need(args, 2);
+                final String name = String.join(" ", args.subList(1, args.size()));
+                final CardCatalog.CardInfo info = CardCatalog.info(name);
+                OUT.println(info == null ? CardLookup.notFound(name).message() : Resolver.GSON.toJson(info));
             }
             case "golden" -> {
                 final File dir = new File(args.size() > 1 ? args.get(1) : "scenarios");
@@ -141,6 +149,7 @@ public final class Main {
                        validate <scenario.json>
                        abilities "<card name>"
                        search <text>
+                       card "<card name>"
                        golden [folder] [--approve]
                        poc
                 options: --res <forge res folder>, --eager""");

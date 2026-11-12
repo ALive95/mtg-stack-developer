@@ -470,7 +470,7 @@ public final class ActionPlayer {
         }
     }
 
-    static String targetPrompt(final SpellAbility t) {
+    public static String targetPrompt(final SpellAbility t) {
         final String d = t.getTargetRestrictions() == null ? null : t.getTargetRestrictions().getVTSelection();
         return d == null || d.isBlank() ? "a target" : d.replaceFirst("^Select ", "").toLowerCase();
     }

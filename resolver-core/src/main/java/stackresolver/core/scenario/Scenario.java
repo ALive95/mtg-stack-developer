@@ -35,8 +35,10 @@ public record Scenario(
      * @param checkTiming board mode: a sorcery cannot be cast with a spell on the stack, ...
      * @param askDecisions decisions during resolution become questions ("decisions": "ask", the
      *                    default); false ("auto"): the AI decides and the result lists its choices
+     * @param boards      the result also gives the board before resolving and after each step (the
+     *                    app's board view while stepping); off by default to keep results small
      */
-    public record Options(boolean strict, boolean checkTiming, boolean askDecisions) {
+    public record Options(boolean strict, boolean checkTiming, boolean askDecisions, boolean boards) {
     }
 
     /**
