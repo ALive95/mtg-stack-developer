@@ -15,13 +15,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import stackresolver.app.engine.EngineHost
 import stackresolver.app.images.CardImages
+import stackresolver.app.model.Editing
 import stackresolver.app.model.Problem
 import stackresolver.app.model.Resolution
 import stackresolver.app.model.RunResult
 import stackresolver.app.model.ScenarioJson
 import stackresolver.app.model.Situation
 import stackresolver.app.model.StackItem
-import stackresolver.app.model.other
 import stackresolver.core.CardCatalog.CardInfo
 import stackresolver.core.CardCatalog.StackOption
 import stackresolver.core.CardCatalog.TargetSpec
@@ -106,6 +106,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (text != null) {
                 try {
                     setSituation(ScenarioJson.parse(text), save = false)
+                    if (!situation.editable) preview()
                 } catch (e: Exception) {
                     Log.w("StackResolver", "could not restore the last situation", e)
                 }
@@ -145,20 +146,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun option(item: StackItem): StackOption? = info(item.card)?.options()?.let { optionFor(it, item) }
-
-    private fun optionFor(options: List<StackOption>, item: StackItem): StackOption? = when (item.kind) {
-        "spell" -> options.firstOrNull { it.kind() == "spell" && (item.face == null || it.face() == item.face) && it.alt() == item.alt }
-            ?: options.firstOrNull { it.kind() == "spell" }
-        else -> options.firstOrNull { it.kind() == item.kind && it.index() == item.index }
-    }
+    fun option(item: StackItem): StackOption? = info(item.card)?.options()?.let { Editing.optionFor(it, item) }
 
     /** The target specs that apply to the item: per targeting part, in scenario order. */
-    fun targetSpecs(item: StackItem): List<TargetSpec> {
-        val o = option(item) ?: return emptyList()
-        if (o.modes().isEmpty()) return o.targets()
-        return item.modes.flatMap { m -> o.modeTargets().getOrNull(m - 1) ?: emptyList() }
-    }
+    fun targetSpecs(item: StackItem): List<TargetSpec> = option(item)?.let { Editing.targetSpecs(it, item.modes) } ?: emptyList()
 
     // ---- search ---------------------------------------------------------------------------------------
 
@@ -210,7 +201,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             viewModelScope.launch {
                 for (item in missing) {
                     val info = infoNow(item.card) ?: continue
-                    val o = optionFor(info.options(), item) ?: continue
+                    val o = Editing.optionFor(info.options(), item) ?: continue
                     situation = situation.update(item.uid) { it.copy(label = o.label(), text = o.text()) }
                 }
             }
@@ -231,77 +222,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Puts one of a card's options on top of the stack, with default targets, and opens it if something must be chosen. */
     fun add(info: CardInfo, option: StackOption) {
         if (!option.addable()) return
-        val controller = situation.stack.firstOrNull()?.controller?.let { other(it) } ?: "A"
-        val modes = if (option.modes().isEmpty()) emptyList() else (1..option.minModes().coerceAtLeast(1)).toList()
-        val specs = if (option.modes().isEmpty()) option.targets() else modes.flatMap { option.modeTargets().getOrNull(it - 1) ?: emptyList() }
-        var newUid = 0L
-        edit { s ->
-            s.push { uid ->
-                newUid = uid
-                StackItem(
-                    uid = uid, card = info.name(), kind = option.kind(), label = option.label(), text = option.text(),
-                    face = option.face(), alt = option.alt(), index = option.index(), controller = controller,
-                    targets = specs.map { defaultTarget(it, controller, s.stack) },
-                    x = if (option.xRequired()) 1 else null, modes = modes,
-                )
-            }
-        }
+        val uid = situation.nextUid
+        edit { s -> s.push { Editing.newItem(it, info, option, s.stack) } }
         clearSearch()
         view = MainView.STACK
-        val item = situation.item(newUid) ?: return
-        if (option.xRequired() || option.modes().isNotEmpty() || item.targets.any { it.isEmpty() }) {
-            selected = newUid
+        val item = situation.item(uid) ?: return
+        if (option.xRequired() || option.modes().isNotEmpty() || Editing.missingTargets(item, Editing.targetSpecs(option, item.modes)) > 0) {
+            selected = uid
         }
     }
 
-    /** A sensible target: the object right below for a counterspell, the opponent for "any target", else unspecified. */
-    private fun defaultTarget(spec: TargetSpec, controller: String, below: List<StackItem>): List<String> = when {
-        spec.onStack() -> below.firstOrNull { matchesStackKind(spec, it.kind) && it.controller != controller }?.let { listOf(it.ref) }
-            ?: below.firstOrNull { matchesStackKind(spec, it.kind) }?.let { listOf(it.ref) }
-            ?: emptyList()
-        spec.canTargetPlayers() -> listOf(other(controller))
-        spec.generic() != null -> listOf(spec.generic())
-        else -> emptyList()
-    }
-
-    fun matchesStackKind(spec: TargetSpec, kind: String): Boolean = when (kind) {
-        "spell", "copy" -> "spell" in spec.kinds()
-        "ability" -> "ability" in spec.kinds()
-        "trigger" -> "trigger" in spec.kinds()
-        else -> false
-    }
+    fun matchesStackKind(spec: TargetSpec, kind: String) = Editing.matchesStackKind(spec, kind)
 
     /** Whether a permanent can be offered as a target for the spec (by its printed types; the engine decides). */
-    fun matchesPermanent(spec: TargetSpec, card: String): Boolean {
-        if (!spec.zones().contains("battlefield")) return false
-        val info = info(card) ?: return true
-        val type = info.typeLine().lowercase()
-        return spec.kinds().any { k ->
-            when (k) {
-                "permanent", "card" -> true
-                "player", "opponent", "spell", "emblem" -> false
-                else -> type.contains(k)
-            }
-        }
-    }
+    fun matchesPermanent(spec: TargetSpec, card: String): Boolean = Editing.matchesPermanent(spec, info(card)?.typeLine())
 
     fun setController(uid: Long, player: String) = edit { it.update(uid) { i -> i.copy(controller = player) } }
 
     /** Sets or toggles one target of a targeting part (`max` > 1: several can be chosen). */
-    fun setTarget(uid: Long, part: Int, ref: String, max: Int) = edit { s ->
-        s.update(uid) { item ->
-            val parts = item.targets.toMutableList()
-            while (parts.size <= part) parts += emptyList<String>()
-            val cur = parts[part]
-            parts[part] = when {
-                max <= 1 -> listOf(ref)
-                ref in cur -> cur - ref
-                cur.size < max -> cur + ref
-                else -> cur.drop(1) + ref
-            }
-            item.copy(targets = parts)
-        }
-    }
+    fun setTarget(uid: Long, part: Int, ref: String, max: Int) = edit { s -> s.update(uid) { Editing.setTarget(it, part, ref, max) } }
 
     fun setX(uid: Long, x: Int) = edit { it.update(uid) { i -> i.copy(x = x.coerceIn(0, 99)) } }
 
@@ -311,29 +250,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleMode(uid: Long, mode: Int) {
         val item = situation.item(uid) ?: return
         val o = option(item) ?: return
-        val max = o.maxModes().coerceAtLeast(1)
-        val modes = when {
-            mode in item.modes -> item.modes - mode
-            item.modes.size < max -> (item.modes + mode).sorted()
-            else -> (item.modes.drop(1) + mode).sorted()
-        }
-        // keep the targets already chosen for modes that stay
-        val old = item.modes.zip(chunks(o, item.modes, item.targets)).toMap()
-        val targets = modes.flatMap { m ->
-            old[m] ?: (o.modeTargets().getOrNull(m - 1) ?: emptyList()).map { defaultTarget(it, item.controller, situation.below(uid)) }
-        }
-        edit { it.update(uid) { i -> i.copy(modes = modes, targets = targets) } }
-    }
-
-    /** The item's targets split per chosen mode. */
-    private fun chunks(o: StackOption, modes: List<Int>, targets: List<List<String>>): List<List<List<String>>> {
-        var i = 0
-        return modes.map { m ->
-            val n = o.modeTargets().getOrNull(m - 1)?.size ?: 0
-            val part = (0 until n).map { targets.getOrNull(i + it) ?: emptyList() }
-            i += n
-            part
-        }
+        edit { s -> s.update(uid) { Editing.toggleMode(it, o, mode, s.below(uid)) } }
     }
 
     fun setCost(uid: Long, kind: String, boardId: String) = edit { s ->
@@ -442,6 +359,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Back to the start of the resolution, keeping the stack. */
     fun again() {
         backToEditing()
+        if (!situation.editable) preview()
+    }
+
+    /**
+     * Runs the situation and shows its stack before anything resolves. Used for imported scenarios
+     * the editor cannot show (board-mode casts, a prelude): the engine builds their stack.
+     */
+    fun preview() {
+        val s = situation
+        engineCall({ Resolution.start(s) { EngineHost.runBlockingOnEngineThread(it) } }) { start ->
+            if (start.result.failed) {
+                failure = start.result
+                showFailure = true
+            } else {
+                stepCardClosed = false
+                resolution = start
+            }
+        }
     }
 
     /** Computes on the engine thread, then applies the result here (main thread). */
@@ -490,7 +425,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             setSituation(if (s.name.isBlank()) s.copy(name = title) else s)
             view = MainView.STACK
             screen = Screen.MAIN
-            if (!s.editable) message = "This scenario uses features the editor does not show yet: it runs as written, but cannot be edited"
+            if (!s.editable) {
+                message = "This scenario uses features the editor does not show yet: it runs as written, but cannot be edited"
+                preview()
+            }
         } catch (e: Exception) {
             message = "Not a scenario: ${e.message}"
         }

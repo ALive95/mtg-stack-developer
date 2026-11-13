@@ -99,7 +99,7 @@ fun ScenarioList(title: String, entries: List<ScenarioEntry>, empty: String, onB
 @Composable
 fun ExamplesScreen(vm: AppViewModel) {
     ScenarioList(
-        "Examples", vm.examples(), "No examples in this build.", onBack = { vm.screen = Screen.MAIN },
+        "Examples", remember { vm.examples() }, "No examples in this build.", onBack = { vm.screen = Screen.MAIN },
         onOpen = { vm.load(it.json, it.title) },
         header = {
             Text("The engine's test scenarios. Open one, then press Resolve. Your current stack is replaced (save it first if you want to keep it).",
@@ -111,7 +111,7 @@ fun ExamplesScreen(vm: AppViewModel) {
 @Composable
 fun SavedScreen(vm: AppViewModel, onSave: () -> Unit) {
     ScenarioList(
-        "Saved stacks", vm.saved(), "Nothing saved yet.", onBack = { vm.screen = Screen.MAIN },
+        "Saved stacks", remember { vm.saved() }, "Nothing saved yet.", onBack = { vm.screen = Screen.MAIN },
         onOpen = { vm.load(it.json, it.title) },
         onDelete = { vm.deleteSaved(it.source) },
         header = { AccentButton("Save the current stack", Modifier.fillMaxWidth(), enabled = !vm.situation.isEmpty, onClick = onSave) },

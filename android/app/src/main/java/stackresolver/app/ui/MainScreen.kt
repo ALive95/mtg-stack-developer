@@ -233,8 +233,7 @@ private fun StackArea(vm: AppViewModel) {
     }
     VisualStack(
         items = s.stack.map { item ->
-            val missing = vm.targetSpecs(item).withIndex().any { (i, spec) -> (item.targets.getOrNull(i)?.size ?: 0) < spec.min().coerceAtLeast(1) } ||
-                vm.problemsOf(item).isNotEmpty()
+            val missing = stackresolver.app.model.Editing.missingTargets(item, vm.targetSpecs(item)) > 0 || vm.problemsOf(item).isNotEmpty()
             VisualItem(
                 key = "s${item.uid}", card = item.card, kind = item.kind,
                 title = if (item.isSpell) item.face ?: item.card else item.card,
@@ -534,7 +533,7 @@ private fun BottomBar(vm: AppViewModel) {
         if (r == null) {
             SearchField(vm, Modifier.weight(1f))
         } else {
-            SecondaryButton("Edit stack", Modifier.weight(1f)) { vm.backToEditing() }
+            if (vm.situation.editable) SecondaryButton("Edit stack", Modifier.weight(1f)) { vm.backToEditing() }
             if (r.done) {
                 SecondaryButton("Summary", Modifier.weight(1f)) { vm.showSummary = true }
             } else {
