@@ -276,7 +276,8 @@ public final class CardCatalog {
         final String json = "{\"format\":\"stack-scenario/1\",\"players\":[{\"id\":\"A\",\"hand\":[{\"id\":\"inhand\",\"card\":"
                 + Resolver.GSON.toJson(name) + "}],\"graveyard\":[{\"id\":\"ingrave\",\"card\":" + Resolver.GSON.toJson(name)
                 + "}],\"battlefield\":[{\"id\":\"inplay\",\"card\":" + Resolver.GSON.toJson(name)
-                + "}]},{\"id\":\"B\"}],\"actions\":[]}";
+                // empty libraries: nothing here draws, and 2 x 40 placeholder cards would only cost time
+                + "}],\"library\":[]},{\"id\":\"B\",\"library\":[]}],\"actions\":[]}";
         final RunContext ctx = new RunContext(ScenarioParser.parse(json));
         ScenarioLoader.load(ctx);
         final Player a = ctx.players.get("A");

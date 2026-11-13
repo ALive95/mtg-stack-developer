@@ -457,7 +457,14 @@ private fun SearchResults(vm: AppViewModel, modifier: Modifier) {
         }
         if (vm.results.isEmpty()) {
             item {
-                Text(if (vm.searching || !vm.ready) "Searching…" else "No card matches \"${vm.query}\".", color = Palette.Muted, fontSize = 13.sp)
+                Text(
+                    when {
+                        vm.query.trim().length < 2 -> "Type at least two letters."
+                        vm.searching || !vm.ready -> "Searching…"
+                        else -> "No card matches \"${vm.query}\"."
+                    },
+                    color = Palette.Muted, fontSize = 13.sp,
+                )
             }
         }
         items(vm.results, key = { it }) { name -> SearchResult(vm, name, target) }

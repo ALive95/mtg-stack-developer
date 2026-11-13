@@ -165,14 +165,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun onQuery(q: String) {
         query = q
         searchJob?.cancel()
-        if (q.isBlank()) {
+        if (q.trim().length < 2) {
+            // one letter matches thousands of cards: wait for the second
             results = emptyList()
             searching = false
             return
         }
         searching = true
         searchJob = viewModelScope.launch(safe) {
-            delay(180)
+            delay(250)
             waitForEngine()
             val found = EngineHost.search(q, 30)
             if (query == q) {

@@ -20,9 +20,16 @@ import java.util.zip.ZipInputStream
 object EngineHost {
     private const val TAG = "StackResolver"
 
-    /** Every engine call runs here, one at a time: Forge's static data is not thread safe. */
+    /**
+     * Every engine call runs here, one at a time: Forge's static data is not thread safe. The thread
+     * runs at background priority, so loading the card database or resolving never starves the UI or
+     * the rest of the phone (on a slow emulator that showed as "Process system isn't responding").
+     */
     val dispatcher: CoroutineDispatcher = Executors.newSingleThreadExecutor { r ->
-        Thread(null, r, "forge-engine", 64L * 1024 * 1024).apply { isDaemon = true }
+        Thread(null, {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            r.run()
+        }, "forge-engine", 64L * 1024 * 1024).apply { isDaemon = true }
     }.asCoroutineDispatcher()
 
     sealed interface State {
