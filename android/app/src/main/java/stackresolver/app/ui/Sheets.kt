@@ -104,6 +104,20 @@ private fun ItemSheet(vm: AppViewModel, item: StackItem) {
             }
         }
 
+        if (item.isSpell) {
+            SectionLabel("How it got on the stack")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Segment("Already cast", !item.cast, Palette.Accent, Modifier.weight(1f)) { vm.setCast(item.uid, false) }
+                Segment("Cast now", item.cast, Palette.Accent, Modifier.weight(1f)) { vm.setCast(item.uid, true) }
+            }
+            Text(
+                if (item.cast) "Cast for real: the permanents on the board see it being cast, and their triggers (Young Pyromancer, " +
+                    "\"whenever an opponent casts\", ...) go on the stack above it."
+                else "Put on the stack as already cast: nothing triggers now. If casting it triggered something, add that trigger too, or choose \"Cast now\".",
+                fontSize = 12.sp, color = Palette.Muted,
+            )
+        }
+
         if (option != null && option.modes().isNotEmpty()) {
             val min = option.minModes()
             val max = option.maxModes()

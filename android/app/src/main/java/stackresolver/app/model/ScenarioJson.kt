@@ -68,6 +68,10 @@ object ScenarioJson {
         // the stack is kept top first; the scenario lists what was put on it first
         for (item in s.stack.asReversed()) actions.add(put(item))
         root.add("actions", actions)
+        if (s.stack.any { it.cast && it.isSpell }) {
+            // the user describes the stack: a spell cast for real may be a sorcery above other objects
+            root.add("options", JsonObject().also { it.addProperty("checkTiming", false) })
+        }
         return root
     }
 
@@ -83,7 +87,7 @@ object ScenarioJson {
 
     private fun put(item: StackItem): JsonObject = JsonObject().apply {
         addProperty("id", item.id)
-        addProperty("put", item.card)
+        addProperty(if (item.cast && item.isSpell) "cast" else "put", item.card)
         addProperty("player", item.controller)
         item.face?.let { addProperty("face", it) }
         item.alt?.let { addProperty("alt", it) }
@@ -126,7 +130,8 @@ object ScenarioJson {
         var editable = root.keySet().all { it in setOf("format", "name", "description", "players", "actions", "options", "expect", "turn", "choices", "forgeCommit") }
         // only what the editor writes back: the active player, and no options other than ours
         if (root.getAsJsonObject("turn")?.keySet()?.any { it != "active" } == true) editable = false
-        if (root.getAsJsonObject("options")?.keySet()?.any { it != "boards" } == true) editable = false
+        val options = root.getAsJsonObject("options")
+        if (options?.entrySet()?.any { (k, v) -> k != "boards" && !(k == "checkTiming" && !v.asBoolean) } == true) editable = false
         val players = root.getAsJsonArray("players") ?: JsonArray()
         val ids = players.mapNotNull { it.asJsonObject.get("id")?.asString }
         if (ids != PLAYERS) editable = false
@@ -169,8 +174,9 @@ object ScenarioJson {
         val idMap = mutableMapOf<String, String>() // scenario action id -> our "s<uid>"
         for (ae in root.getAsJsonArray("actions") ?: JsonArray()) {
             val a = ae.asJsonObject
-            val card = a.get("put")?.asString
-            if (card == null || board.any { it.id == card }) {
+            val cast = a.has("cast")
+            val card = (a.get("put") ?: a.get("cast"))?.takeIf { it.isJsonPrimitive }?.asString
+            if (card == null || board.any { it.id == card } || (cast && (a.has("ability") || a.has("trigger") || !a.has("player")))) {
                 editable = false
                 continue
             }
@@ -196,6 +202,7 @@ object ScenarioJson {
                 modes = a.getAsJsonArray("modes")?.mapNotNull { m -> m.asJsonPrimitive.takeIf { it.isNumber }?.asInt.also { if (it == null) editable = false } } ?: emptyList(),
                 kicker = a.get("kicker")?.let { if (it.asJsonPrimitive.isBoolean) (if (it.asBoolean) 1 else 0) else it.asInt } ?: 0,
                 costs = a.getAsJsonObject("costs")?.entrySet()?.associate { (k, v) -> k to (if (v.isJsonArray) v.asJsonArray.map { it.asString } else listOf(v.asString)) } ?: emptyMap(),
+                cast = cast,
             )
             a.get("id")?.asString?.let { idMap[it] = item.id }
             stack.add(0, item)

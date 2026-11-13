@@ -17,6 +17,9 @@ fun other(player: String) = if (player == "A") "B" else "A"
  * @param targets one list of references per targeting part ("A", a board id, "@s3", "?")
  * @param modes   chosen modes, 1-based, in ascending order
  * @param costs   paid objects the effect looks at ("sacrifice" → board ids), as the engine asks for them
+ * @param cast    a spell cast for real (scenario `cast`) rather than put on the stack as already cast:
+ *                the permanents on the board see it being cast, so their triggers (Young Pyromancer,
+ *                "whenever an opponent casts") go on the stack above it
  */
 data class StackItem(
     val uid: Long,
@@ -33,6 +36,7 @@ data class StackItem(
     val modes: List<Int> = emptyList(),
     val kicker: Int = 0,
     val costs: Map<String, List<String>> = emptyMap(),
+    val cast: Boolean = false,
 ) {
     /** The scenario id of this object: its action id and the instance id of its card. */
     val id: String get() = "s$uid"

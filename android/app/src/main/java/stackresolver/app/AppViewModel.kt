@@ -242,6 +242,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Sets or toggles one target of a targeting part (`max` > 1: several can be chosen). */
     fun setTarget(uid: Long, part: Int, ref: String, max: Int) = edit { s -> s.update(uid) { Editing.setTarget(it, part, ref, max) } }
 
+    /** A spell put on the stack as already cast, or cast for real so the board's permanents trigger. */
+    fun setCast(uid: Long, cast: Boolean) = edit { it.update(uid) { i -> i.copy(cast = cast) } }
+
     fun setX(uid: Long, x: Int) = edit { it.update(uid) { i -> i.copy(x = x.coerceIn(0, 99)) } }
 
     fun setKicker(uid: Long, kicker: Int) = edit { it.update(uid) { i -> i.copy(kicker = kicker) } }

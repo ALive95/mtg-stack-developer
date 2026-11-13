@@ -35,7 +35,10 @@ object CardImages {
     var enabled = true
 
     private lateinit var dir: File
-    private val memory = object : LruCache<String, ImageBitmap>(48) {}
+    // by size: an eighth of the heap (a "normal" image is about 1.3 MB decoded)
+    private val memory = object : LruCache<String, ImageBitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
+    }
     private val failed = java.util.Collections.synchronizedSet(HashSet<String>())
     private val network = Mutex()
     private var lastRequest = 0L
