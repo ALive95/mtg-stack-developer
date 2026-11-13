@@ -1,6 +1,6 @@
 # Magic Stack Resolver — Implementation Plan
 
-*Version 2.5 — 3 November 2026 (Phase 0–3 done, stack mode, Phase 4 decisions done; see section 11). Based on the idea document of 23 October 2026, now targeting **Android**, with a **public release on Google Play** as the goal.*
+*Version 2.6 — 13 November 2026 (Phase 0–3 done, stack mode, Phase 4 decisions done, Phase 5 app written and compiled, not yet run on a device; see section 11). Based on the idea document of 23 October 2026, now targeting **Android**, with a **public release on Google Play** as the goal.*
 
 ## 1. Goal (unchanged)
 
@@ -207,14 +207,17 @@ Done early because it is the second biggest risk.
 ### Phase 5 — Android UI (≈ 3–4 weeks)
 *UI direction (4 Nov 2026, from the user): the main screen is a visual stack of real card images (Scryfall). A search bar at the bottom finds a card and lists everything from it that can go on the stack (the spell itself, each activated ability, each trigger; mana abilities shown but not addable). Tapping one puts the card on top of the stack, just above the search bar. Cards are dragged up and down to reorder. Mockup: the "Stack Resolver screens" design canvas.*
 
-- [ ] Card search over the local Forge card DB (offline). Images optional via the Scryfall API, cached, never bundled. A found card can go on the stack as its spell (or a face), any activated ability, or any triggered ability (`Abilities` already lists them).
-- [ ] Battlefield editor for players A/B: add cards, set tapped/counters/damage.
-- [ ] Action timeline: "A casts X targeting Y", with a target picker by tapping cards/players/stack items.
-- [ ] Stack view (top to bottom), Resolve next ("keep going", showing that step's changes) / Resolve all, choice bottom-sheets for `NEEDS_INPUT`.
-- [ ] Event log with highlights of changed cards; final summary card (tokens, life, zone changes, counters, temporary effects with duration).
-- [ ] Save scenarios locally (Room or JSON files), export/import JSON, share via Android share sheet.
-- [ ] "Report a wrong result" (exports scenario + engine version, opens a GitHub issue or e-mail), unsupported-card warnings, About screen with Fan Content disclaimer, GPL notice and Forge/Scryfall attribution.
-- [ ] Accessibility basics (TalkBack labels, font scaling) and dark theme; Play reviewers and users notice.
+*Written 12–13 Nov 2026 (`docs/android-app.md`); compiled against the real AndroidX/Compose jars and the model tested on the JVM, but not yet run on a device.*
+
+- [x] Card search over the local Forge card DB (offline, `CardCatalog.search`). Images via the Scryfall API, cached, never bundled. A found card can go on the stack as its spell (or a face, or an alternative cost such as flashback), any activated ability, or any triggered ability (`CardCatalog.info`).
+- [x] Battlefield editor for players A/B: add cards, set tapped/counters/damage/controller, life, whose turn. *(No hands, graveyards, libraries yet.)*
+- [x] Target picker per targeting part: players, permanents on the board, stack objects below, "does not matter"; modes, X, kicker, paid objects the engine asks for; "Cast now" (cast for real, so the board triggers). *(Not yet: targets in graveyards.)*
+- [x] Visual stack (top at the bottom, long-press to drag), Resolve next (the step's changes on a card) / Resolve all, question sheets for `needs_input` (yes/no, order, pick one or several, engine default, take back an answer).
+- [x] Final summary (life, created, moved, assumptions, warnings, engine decisions, game log); the engine's board after each step (`"boards": true`). *(Not yet: highlights of changed cards, temporary effects with duration.)*
+- [x] Save scenarios locally (JSON files), export/import JSON, share via Android share sheet, open `.json` files; the current stack is kept between launches.
+- [x] "Report a wrong result" (shares scenario + answers + steps + engine version), unsupported options shown disabled with the reason, About screen with the Fan Content Policy notice, GPL notice and Forge/Scryfall attribution, engine check page.
+- [ ] Accessibility basics: TalkBack labels on the stack cards and search done; font scaling and a light theme not checked. Dark theme only.
+- [ ] Run on a device: layout, gestures, Scryfall downloads, API 26–28.
 
 **Deliverable:** installable APK with the golden scenarios as built-in examples.
 
@@ -253,9 +256,9 @@ Done early because it is the second biggest risk.
 
 ## 10. Immediate next steps
 
-1. Pick the app name and `applicationId`; set up the public repo and Forge submodule (Phase 0).
-2. Write the Young Pyromancer TestNG test modeled on `AITest` (Phase 1).
-3. Only after it passes, run the Android spike (Phase 2).
+1. Build and run the Phase 5 app in Android Studio (`docs/android-app.md`, "State of this version"); fix what breaks on the device.
+2. Then: targets in graveyards, trigger suggestions when a spell is added with a board (option 3), hands/graveyards in the board editor.
+3. Pick the app name and `applicationId` before the closed test (Phase 7).
 
 ## 11. Progress log
 
@@ -295,3 +298,10 @@ Done early because it is the second biggest risk.
 **3 Nov 2026 (later) — stack mode.** Decided with the user: the app is a stack, not a board. New `put` action: a spell, an activated ability (`"ability"`) or a triggered ability (`"trigger"`) goes straight on the stack, as already cast/activated: no costs paid, no triggers fired while putting it (Forge's triggers are switched off for that moment), source outside the game unless it is on the board. Board mode (`cast`/`activate`) stays. Triggers that refer to what triggered them ("that spell's controller") are refused in stack mode for now (`unsupported`). Each resolution step now reports its own `changes` (tokens, life, zone moves, draws as "2 unknown cards: library → hand"). 25 golden scenarios (new: stack-mode Bolt + Pyromancer trigger, Mogg Fanatic ability, Counterspell + Stifle on a trigger, and the Deadly Dispute / Academy Manufactor / Reckless Fireweaver example in both modes); 36 tests pass. Forge overview for contributors: `docs/forge-overview.md`.
 
 **3 Nov 2026 (evening, autonomous session) — Phase 4: decisions become questions.** Every real choice during resolution goes through `DecisionLog.decide`: the next answer in `choices`, or a question (`needs_input`, with options and the AI's default), or the AI (`"decisions": "auto"`). Choices with one possible outcome are not asked (identical triggers, identical or unknown cards). Targets of triggers and copies are asked too, and a different answer re-targets the object on the stack. Found and fixed: Forge's AI modifies the lists it is given (discard, trigger ordering), so the options are copied before asking it. 32 golden scenarios (new: trigger order asked / answered, Mana Leak paid / not paid, discard choice, `"default"`, `auto` mode; Grapeshot copies and Brain Freeze now answered), 43 tests pass. Not done: faster PC startup (prebuilt name index for the plain cardsfolder); a re-targeted copy's stack text is generic ("deals 1 damage to any target").
+
+**12–13 Nov 2026 (autonomous session) — Phase 5: the app.** The spike screen is replaced by the app of the design canvas (details and a test checklist in `docs/android-app.md`).
+- Engine API for the app: `CardCatalog.search` (ranked name search) and `CardCatalog.info` (characteristics and every stack option with target specs, modes and their targets, X, kicker; mana abilities and unsupported triggers flagged); CLI `search` and `card`. `"options": {"boards": true}` adds the board before resolving and after each step. Stack mode: graveyard alternative costs (flashback, escape, ...) start in the graveyard, so the card is exiled (golden 33). 50 engine tests pass.
+- App: visual stack with drag to reorder, search with all options per card, item sheet (controller, "Already cast"/"Cast now", modes, X, kicker, targets, paid objects), board editor, step-by-step resolution with the step's changes, Resolve all, question sheets, summary, examples (golden scenarios as assets), save/open/share/import, report, About with the Fan Content notice, Scryfall images with a drawn fallback.
+- The model is plain Kotlin (`model/`) and tested on the JVM against the real engine (14 TestNG tests, `gradlew :app:testDebugUnitTest`), including every golden scenario read into the editor and back.
+- Verification: the cloud workspace has no Gradle/Android SDK access, so the app's Kotlin was compiled with Kotlin 2.2.10 + the Compose compiler against the AndroidX/Compose jars from the PC's Gradle cache (connected for this session). Not run on a device yet.
+- Delivery: the commits are in `build/transfer/stack-update.bundle` on the PC and the files are already in the working tree (see the session summary for the two git commands).

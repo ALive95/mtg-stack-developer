@@ -58,7 +58,7 @@ result.
 | `turn` | `{ "active": "A", "phase": "MAIN1" }` (default: first player, main phase 1; also `MAIN2`, `UPKEEP`, `END_OF_TURN`, ...) |
 | `prelude` | actions that happened earlier this turn; each is resolved completely and kept out of the log (storm count, "a creature died this turn") |
 | `actions` | what was put on the stack, in order, plus optional `{ "resolve": 1 }` / `{ "resolve": "all" }` steps |
-| `options` | `decisions`: `"ask"` (default: choices during resolution become questions) or `"auto"` (the engine's AI decides and the result lists its choices); `checkTiming` (default `true`: a sorcery cannot be cast with a spell on the stack); `strict` (default `false`: any choice left to the AI makes the status `needs_input`) |
+| `options` | `decisions`: `"ask"` (default: choices during resolution become questions) or `"auto"` (the engine's AI decides and the result lists its choices); `checkTiming` (default `true`: a sorcery cannot be cast with a spell on the stack); `strict` (default `false`: any choice left to the AI makes the status `needs_input`); `boards` (default `false`: the result also gives the board before resolving and after each step, as the app's board view uses) |
 | `choices` | answers to the questions asked during resolution, in order (see "Decisions") |
 | `rngSeed` | for anything random; default 0 |
 | `expect` | checks on the result (see below) |
@@ -118,7 +118,9 @@ result.
 - `activate`: an instance id, or the name of a card on the battlefield. Pick the ability with
   `ability` (a text fragment, or its number); it is not needed when the card has only one.
 - `face`: a face name, or `front`, `back`, `adventure`, `left`, `right`. Split cards need it.
-- `alt`: an alternative cost (Flashback, Overload, Evoke, ...).
+- `alt`: an alternative cost (Flashback, Overload, Evoke, ...). In stack mode a cost that casts from a
+  graveyard (Flashback, Escape, Disturb, Harmonize) puts the card in its owner's graveyard first, so
+  it is exiled on resolution as the rules say.
 - `modes`: mode numbers (1-based) or text fragments. The run lists the modes when they are missing.
 - `x`: required as soon as the cost has X.
 - `kicker`: `true`/`1`, or `2` for cards with two kickers.
@@ -215,7 +217,8 @@ The result lists the answers it used in `answers`. Answers left over at the end 
 | `aiDecisions` | choices the engine's AI made (mode `auto`, or the few not asked yet, such as a copied counterspell's target on the stack) |
 | `timeline` | the stack after each action |
 | `stackBeforeResolving` | top first: `source`, `name`, `kind` (spell, ability, trigger, copy), `controller`, `text`, `targets` |
-| `steps` | each resolution: what resolved, `outcome` (resolved, or countered on resolution because all targets were illegal), `removedFromStack` (countered by a spell, ...), `changes` (what this step did to the board) and `stackAfter`. This is the app's "keep going": one step at a time |
+| `steps` | each resolution: what resolved, `outcome` (resolved, or countered on resolution because all targets were illegal), `removedFromStack` (countered by a spell, ...), `changes` (what this step did to the board) and `stackAfter`; with `"boards": true` also `board` (as in `final`). This is the app's "keep going": one step at a time |
+| `boardBeforeResolving` | with `"boards": true`: the board once everything is on the stack (as in `final`) |
 | `final` | life, battlefield (with power/toughness, counters, damage, tapped), hand, graveyard, exile, library size |
 | `changes` | over the whole resolution: life deltas, cards created, cards that changed zone (unknown cards counted together, e.g. "2 unknown cards: A's library → A's hand" for a draw) |
 | `log`, `events` | Forge's game log and event stream, with scenario ids |
@@ -241,7 +244,8 @@ with `resolver-cli golden --approve`.
 resolve <scenario.json | -> [--text]   run a scenario
 validate <scenario.json>               structure and references only (no card data)
 abilities "<card name>"                ways to cast it, its activated and triggered abilities, in scenario terms
-search <text>                          card names close to the text
+search <text>                          card names for a search box (exact, prefix, word, substring; typos)
+card "<card name>"                     what the app knows about a card: characteristics and stack options
 golden [folder] [--approve]            run the golden scenarios
 poc                                    the Phase 1 scenarios with timings
 options: --res <forge res folder> (or -Dforge.res=...), --eager

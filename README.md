@@ -10,8 +10,9 @@ is © Wizards of the Coast LLC.
 
 ## Status
 
-Phases 0–3 done (engine proof of concept, Android spike, scenario format and CLI), Phase 4 decisions done. Plan:
-[`docs/plan.md`](docs/plan.md). Scenario format: [`docs/scenario-format.md`](docs/scenario-format.md).
+Phases 0–3 done (engine proof of concept, Android spike, scenario format and CLI), Phase 4 decisions done,
+Phase 5 app written (not yet run on a device). Plan: [`docs/plan.md`](docs/plan.md). The app:
+[`docs/android-app.md`](docs/android-app.md). Scenario format: [`docs/scenario-format.md`](docs/scenario-format.md).
 Notes on Forge's API: [`docs/forge-api-notes.md`](docs/forge-api-notes.md).
 
 ## Layout
@@ -23,7 +24,7 @@ Notes on Forge's API: [`docs/forge-api-notes.md`](docs/forge-api-notes.md).
 | `resolver-core/` | Headless resolver (Java 17, no Android dependencies) + TestNG tests |
 | `resolver-cli/` | Command line runner: `resolve`, `validate`, `abilities`, `search`, `golden` |
 | `scenarios/` | Golden scenarios (`*.json`) and their approved results (`*.result.json`) |
-| `android/app/` | Android app (Phase 2: engine spike, see [`docs/android-spike.md`](docs/android-spike.md)) |
+| `android/app/` | Android app (Kotlin, Jetpack Compose), see [`docs/android-app.md`](docs/android-app.md) |
 | `scripts/` | `offline-build.sh`: build and test with plain `javac` |
 | `docs/` | Plan and notes on Forge's API |
 
@@ -42,7 +43,7 @@ Run a scenario:
 ```
 
 Android: open the folder in Android Studio and run the `app` configuration
-(see [`docs/android-spike.md`](docs/android-spike.md)).
+(see [`docs/android-app.md`](docs/android-app.md)). App model tests: `./gradlew :app:testDebugUnitTest`.
 
 Without network access to Maven Central, put the jars listed in `libs-offline.txt` into
 `libs-offline/` and run `scripts/offline-build.sh` (plain `javac` + TestNG, JDK 17+).

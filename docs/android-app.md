@@ -1,0 +1,144 @@
+# The Android app (Phase 5)
+
+The app is a stack: you search a card, put its spell or one of its abilities on the stack, fix
+targets and choices, and resolve one step at a time. Every ruling comes from the Forge engine
+running on the phone (`resolver-core`); the app only builds the scenario and shows the result.
+The layout follows the "Stack Resolver screens" design canvas.
+
+## Using it
+
+**Main screen.** The header shows both players' life (and the change while resolving), a
+**Board/Stack** toggle and the menu. Below it, the stack as overlapping cards: the bottom object
+at the top of the screen, the top object (it resolves next, outlined label "Resolves next") fully
+visible just above the search bar. Long-press a card and drag it up or down to reorder. Tap a card
+to open its sheet.
+
+**Adding.** Type in the search bar. Each result shows everything from the card that can go on
+the stack: the spell (or each face of a split, adventure or modal card, and alternative costs such
+as flashback), each activated ability and each triggered ability. Mana abilities are shown but
+disabled (they never use the stack); triggers that refer to what triggered them ("that spell's
+controller") are disabled with the reason. Tapping an option puts it on top, with defaults:
+
+| What | Default |
+|---|---|
+| controller | the opponent of whoever controls the object below (a stack usually goes back and forth); A on an empty stack |
+| a target on the stack (Counterspell, Stifle) | the topmost object below it that it can target, preferring the opponent's |
+| "any target", "target player" | the opponent |
+| "target creature/permanent" | an unspecified one (the engine adds a blank placeholder and lists the assumption) |
+| modes | the first modes whose targets all have a default |
+| X | 1 (the sheet opens to set it) |
+
+The item sheet opens by itself when something must still be chosen (X, modes, a target with no
+default). The card shows an orange label while a target is missing.
+
+**Item sheet.** Controller (A/B), "Already cast" or "Cast now" (cast for real: the board's
+permanents see it being cast, so Young Pyromancer and similar triggers go on the stack above it),
+modes, X, kicker, targets per targeting part (players, permanents on the board, objects below it on
+the stack, "Does not matter"), and, when the engine asks for it, the paid object the effect uses
+(Fling's sacrificed creature). Remove from stack, move to the top.
+
+**Board view.** Optional. Per player: life, permanents (tap one to set tapped, +1/+1 and −1/−1
+counters, damage, loyalty, controller, or remove it), "+ Add a permanent" (the search bar then adds
+to that player's battlefield), and whose turn it is. Permanents react while the stack resolves and
+can be targets.
+
+**Resolving.** **Resolve** runs the engine and shows the first step; each press shows the next.
+A card at the top lists what the step did (life, tokens, cards moving, objects countered, new
+triggers). **Resolve all** shows every step up to the next question. The stack on screen is the
+engine's stack after the step, including triggers the engine added. The Board view shows the
+engine's board after the step. **Edit stack** goes back to editing; when everything has resolved,
+**Summary** shows the totals, assumptions, warnings, the engine's own decisions and the game log,
+and **Again** starts over.
+
+**Questions.** When the engine needs a decision (order of triggers, "you may", Mana Leak's
+"pay {3}?", choose a card), a sheet asks it: yes/no, an ordering (up/down arrows), one option or
+several. "Let the engine decide" shows what the AI would choose. "Change the previous answer" takes
+the last answer back.
+
+**Problems.** If the stack cannot be resolved as entered (a missing target, a sorcery's illegal
+target, a cost the effect depends on), a sheet lists the engine's messages; tapping one opens the
+item it is about.
+
+**Menu.** Resolve all, New stack, Examples (the golden scenarios), Saved stacks (save, open,
+delete), Share as JSON (the `stack-scenario/1` file, Android share sheet), Import JSON (paste or
+open a file; `.json` files can also be opened with the app), Report a wrong result (shares the
+scenario, the answers and the steps), About (Fan Content Policy notice, licences, Scryfall
+setting, engine check).
+
+The current stack is saved automatically and comes back when the app is reopened.
+
+## How it works
+
+```
+ Compose UI (ui/)  ──>  AppViewModel  ──>  model/ (plain Kotlin, tested on the JVM)
+                           │                 Situation ── ScenarioJson ──> scenario JSON
+                           │                 Resolution <── RunResult <── result JSON
+                           ▼
+                     EngineHost (one thread, 64 MB stack) ──> resolver-core: CardCatalog, Resolver
+```
+
+| File | What |
+|---|---|
+| `model/Model.kt` | `Situation` (stack top first, board, life, active player), `StackItem`, `BoardCard`; editing operations that keep targets legal (moving an item above its target clears that target) |
+| `model/Editing.kt` | defaults for new items, targets, modes; which permanents and stack objects a target spec accepts |
+| `model/ScenarioJson.kt` | `Situation` ⇄ `stack-scenario/1`. Items become `put` actions (or `cast` for "Cast now"), ids `s1`, `s2`, …, references `@s1`. Reading keeps whatever the editor cannot show as `raw`: such a scenario runs as written and its stack is shown, but it cannot be edited |
+| `model/RunResult.kt` | the result JSON as Kotlin data |
+| `model/Resolution.kt` | step-by-step display of one run; answering a question appends to `choices` and runs again from the start (deterministic, milliseconds), so nothing is ever paused inside the engine |
+| `engine/EngineHost.kt` | unpacks `forge-res.zip` on the first launch of a build, loads the card database in the background, runs every engine call on the engine thread |
+| `images/CardImages.kt` | Scryfall images: one API request at a time, ≥120 ms apart, with a descriptive User-Agent; memory and disk cache; never altered; off switch in About |
+| `ui/` | `MainScreen` (header, visual stack, step card, search, bottom bar), `Sheets` (item, question, problems, summary, stack object), `BoardView`, `Screens` (examples, saved, about, engine check), `CardViews` (card frames, pills, chips), `Theme` |
+| `SpikeRunner.kt` | the Phase 2 measurements, now the "engine check" page in About |
+
+Engine side, for the app:
+
+- `CardCatalog.search(text, max)`: exact, prefix, word-prefix, then substring matches over the
+  card name index; typos fall back to close names. CLI: `search <text>`.
+- `CardCatalog.info(name)`: cost, type line, text, P/T, loyalty, colours, faces, and the stack
+  options with their target specs (kinds, zones, min/max, the generic reference when an
+  unspecified target is allowed), modes and the targets of each mode, X, kicker. Mana abilities
+  are flagged; triggers that refer to what triggered them are flagged unsupported. CLI:
+  `card "<name>"`.
+- `"options": { "boards": true }` in a scenario adds the board before resolving and after each
+  step (`boardBeforeResolving`, `steps[].board`): the Board view while resolving.
+- Stack mode now accepts graveyard alternative costs: `{ "put": "Think Twice", "alt": "Flashback" }`
+  starts in the graveyard, and the card is exiled when it resolves.
+
+## Building and testing
+
+Android Studio: open `C:\dev\stack app`, run the **app** configuration. Release builds are much
+faster than debug builds for the engine (about 15×); use the release variant to judge speed
+(*Build Variants* → app → release; it is signed with the debug key).
+
+Tests:
+
+```
+gradlew :resolver-core:test          # engine: 50 TestNG tests (golden scenarios, catalog, ...)
+gradlew :app:testDebugUnitTest       # app model against the real engine: 14 TestNG tests
+```
+
+The app's unit tests (`android/app/src/test`) build situations the way the UI does, write the
+scenario JSON, run the engine and step through the result, answer questions, and read every golden
+scenario into the editor and back.
+
+## State of this version (13 November 2026)
+
+Written in Claude's cloud workspace, which cannot run Gradle or an emulator. Checked there:
+the Kotlin sources compile with Kotlin 2.2.10 and the Compose compiler against the same AndroidX
+and Compose jars as the Gradle build (taken from the PC's Gradle cache), and the model tests and all
+engine tests pass on the JVM. **Not yet run on a device:** layout, touch handling and Scryfall
+downloads are untested. Things to look at first:
+
+1. Gradle sync and build (new dependencies: `foundation`, `material-icons-core`,
+   `lifecycle-viewmodel-ktx`, TestNG for unit tests; all already in the Gradle cache).
+2. First launch: the card database loads in the background (banner under the header), then
+   search works.
+3. Drag to reorder (long-press), sheets, the step card, the question sheet (example 26 or 28).
+4. Card images (needs internet; About → switch).
+5. API 26–28: Forge and our code use some Java 16+ library calls (`Stream.toList`, `List.copyOf`);
+   core library desugaring should cover them, but it has not been tried on an old Android.
+
+Known gaps: targets in graveyards (Deathrite Shaman's abilities) cannot be picked in the editor
+yet; damage divided among several targets (Fire) is not supported by the format; the board editor
+has no hands, graveyards or libraries (scenarios that use them open read-only); the trigger
+suggestions of plan option 3 are not built ("Cast now" covers the case of a board that reacts to a
+cast); no light theme; texts are English only.
