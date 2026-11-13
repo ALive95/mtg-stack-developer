@@ -274,7 +274,8 @@ public final class CardCatalog {
 
     private static List<StackOption> options(final String name) {
         final String json = "{\"format\":\"stack-scenario/1\",\"players\":[{\"id\":\"A\",\"hand\":[{\"id\":\"inhand\",\"card\":"
-                + Resolver.GSON.toJson(name) + "}],\"battlefield\":[{\"id\":\"inplay\",\"card\":" + Resolver.GSON.toJson(name)
+                + Resolver.GSON.toJson(name) + "}],\"graveyard\":[{\"id\":\"ingrave\",\"card\":" + Resolver.GSON.toJson(name)
+                + "}],\"battlefield\":[{\"id\":\"inplay\",\"card\":" + Resolver.GSON.toJson(name)
                 + "}]},{\"id\":\"B\"}],\"actions\":[]}";
         final RunContext ctx = new RunContext(ScenarioParser.parse(json));
         ScenarioLoader.load(ctx);
@@ -283,8 +284,18 @@ public final class CardCatalog {
         final Card inPlay = ctx.card("inplay");
         final List<StackOption> out = new ArrayList<>();
 
-        // spells: every face and alternative cost
-        final List<SpellAbility> spells = ActionPlayer.candidates(inHand, a, false);
+        // spells: every face and alternative cost (from the hand, plus those cast from a graveyard: flashback, ...)
+        final List<SpellAbility> spells = new ArrayList<>(ActionPlayer.candidates(inHand, a, false));
+        final Card inGrave = ctx.card("ingrave");
+        if (inGrave != null) {
+            for (final SpellAbility sa : ActionPlayer.candidates(inGrave, a, false)) {
+                if (sa.getAlternativeCost() != null
+                        && PutPlayer.GRAVEYARD_ALT_COSTS.contains(Names.normalize(sa.getAlternativeCost().name()))
+                        && spells.stream().noneMatch(x -> x.getAlternativeCost() == sa.getAlternativeCost())) {
+                    spells.add(sa);
+                }
+            }
+        }
         final Set<String> faceNames = new LinkedHashSet<>();
         for (final SpellAbility sa : spells) {
             faceNames.add(faceName(inHand, sa));
@@ -296,7 +307,8 @@ public final class CardCatalog {
             if (alt != null) {
                 label += " · " + altLabel(alt);
             }
-            out.add(option("spell", label, inHand, sa, faceNames.size() > 1 ? face : null, alt, 0, false, null));
+            out.add(option("spell", label, sa.getHostCard() == null ? inHand : sa.getHostCard(), sa, faceNames.size() > 1 ? face : null, alt, 0,
+                    false, null));
         }
 
         // activated abilities (numbered as the scenario format counts them), then mana abilities

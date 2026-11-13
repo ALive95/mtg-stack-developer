@@ -112,6 +112,9 @@ public class CardCatalogTest {
         assertEquals(command.modeTargets().get(1).get(0).kinds(), List.of("player"));
 
         assertTrue(CardCatalog.info("Banefire").options().get(0).xRequired());
+        // flashback is listed although it is only possible from a graveyard
+        assertEquals(CardCatalog.info("Think Twice").options().stream().map(StackOption::alt).toList(),
+                java.util.Arrays.asList(null, "Flashback"));
         assertEquals(CardCatalog.info("Burst Lightning").options().get(0).kicker(), List.of("Kicker {4}"));
 
         final TargetSpec counter = CardCatalog.info("Counterspell").options().get(0).targets().get(0);

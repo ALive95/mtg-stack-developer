@@ -1,0 +1,14 @@
+{
+  "format": "stack-scenario/1",
+  "name": "Stack mode: Think Twice with flashback",
+  "description": "A spell put on the stack with a graveyard alternative cost (flashback) comes from the graveyard and is exiled when it resolves.",
+  "players": [ { "id": "A" }, { "id": "B" } ],
+  "actions": [
+    { "put": "Think Twice", "player": "A", "alt": "Flashback" }
+  ],
+  "expect": {
+    "status": "resolved",
+    "exile": { "A": ["Think Twice"] },
+    "graveyard": { "A": [] }
+  }
+}

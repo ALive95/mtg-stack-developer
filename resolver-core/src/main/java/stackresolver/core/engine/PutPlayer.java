@@ -110,9 +110,17 @@ public final class PutPlayer {
         c.setGameTimestamp(ctx.game.getNextTimestamp());
         final String id = a.id() != null && !ctx.hasId(a.id()) ? a.id() : ctx.autoId(c.getName());
         ctx.register(id, c);
-        // outside the game: not part of the board, so nothing on the board can see or affect it
-        p.getZone(ZoneType.None).add(c);
+        // outside the game: not part of the board, so nothing on the board can see or affect it; a spell cast
+        // with a cost that only works from a graveyard (flashback, escape, ...) starts in the graveyard instead
+        p.getZone(castFromGraveyard(a) ? ZoneType.Graveyard : ZoneType.None).add(c);
         return c;
+    }
+
+    /** Alternative costs that cast a spell from its owner's graveyard. */
+    public static final java.util.Set<String> GRAVEYARD_ALT_COSTS = java.util.Set.of("flashback", "escape", "disturb", "harmonize");
+
+    private static boolean castFromGraveyard(final Play a) {
+        return !a.activate() && !a.isTrigger() && a.alt() != null && GRAVEYARD_ALT_COSTS.contains(Names.normalize(a.alt()));
     }
 
     // ---- triggered abilities --------------------------------------------------------------------------
