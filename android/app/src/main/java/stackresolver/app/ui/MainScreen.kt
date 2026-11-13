@@ -241,7 +241,7 @@ private fun StackArea(vm: AppViewModel) {
                 controller = item.controller,
                 targetText = targetsText(vm, item.targets).takeIf { it.isNotEmpty() }?.let { "Target: $it" },
                 needsInput = missing,
-                note = listOfNotNull(if (item.cast) "Cast now" else null, item.x?.let { "X = $it" }, if (item.kicker > 0) "Kicked" else null,
+                note = listOfNotNull(if (item.cast) "Cast now" else null, if (item.source != null) "From the board" else null, item.x?.let { "X = $it" }, if (item.kicker > 0) "Kicked" else null,
                     if (item.modes.isNotEmpty()) "Modes ${item.modes.joinToString(", ")}" else null).joinToString(" · ").ifBlank { null },
             )
         },

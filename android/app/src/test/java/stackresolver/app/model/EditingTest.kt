@@ -21,7 +21,7 @@ class EditingTest {
     private fun Situation.add(card: String, pick: (CardCatalog.StackOption) -> Boolean = { it.kind() == "spell" }): Situation {
         val info = CardCatalog.info(card)!!
         val option = info.options().first(pick)
-        return push { uid -> Editing.newItem(uid, info, option, stack) }
+        return push { uid -> Editing.newItem(uid, info, option, stack, board) }
     }
 
     @Test
@@ -109,6 +109,34 @@ class EditingTest {
         assertEquals(r.board!!.players.getValue("B").exile, listOf("Lightning Bolt"))
         // and it survives saving
         assertEquals(ScenarioJson.parse(ScenarioJson.pretty(ScenarioJson.export(s))).board, s.board)
+    }
+
+    @Test
+    fun abilityActivatedFromTheBoard() {
+        // Mogg Fanatic on the board: its ability is activated from it, so the sacrifice makes Blood Artist trigger
+        val board = Situation().addBoardCard("Mogg Fanatic", "B").addBoardCard("Blood Artist", "B")
+        val s = board.add("Mogg Fanatic") { it.kind() == "ability" }
+        val fanatic = s.stack[0]
+        assertEquals(fanatic.source, "b1")
+        assertEquals(fanatic.controller, "B")
+        val start = Resolution.start(s, engine).toEnd()
+        // the sacrifice happened while activating: Blood Artist's trigger asks for its target
+        assertTrue(start.asking, start.result.status + " " + start.result.problems)
+        assertEquals(start.result.question!!.player, "B")
+        val r = start.answer(listOf("A"), engine).toEnd()
+        assertEquals(r.result.status, "resolved", r.result.problems.toString())
+        // Fanatic 1 + Blood Artist 1 at A; B gains 1
+        assertEquals(r.life("A"), 18)
+        assertEquals(r.life("B"), 21)
+        assertTrue(r.board!!.players.getValue("B").graveyard.contains("Mogg Fanatic"))
+
+        // from outside the game: the Fanatic on the board stays, nothing triggers
+        val outside = s.update(fanatic.uid) { Editing.setSource(it, null) }
+        val r2 = Resolution.start(outside, engine).toEnd()
+        assertEquals(r2.life("A"), 19)
+        assertEquals(r2.life("B"), 20)
+        // saved and read back, it is still activated from the board
+        assertEquals(ScenarioJson.parse(ScenarioJson.pretty(ScenarioJson.export(s))).stack[0].source, "b1")
     }
 
     @Test

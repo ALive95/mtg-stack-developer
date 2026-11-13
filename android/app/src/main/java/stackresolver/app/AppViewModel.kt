@@ -223,7 +223,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun add(info: CardInfo, option: StackOption) {
         if (!option.addable()) return
         val uid = situation.nextUid
-        edit { s -> s.push { Editing.newItem(it, info, option, s.stack) } }
+        edit { s -> s.push { Editing.newItem(it, info, option, s.stack, s.board) } }
         clearSearch()
         view = MainView.STACK
         val item = situation.item(uid) ?: return
@@ -245,6 +245,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Sets or toggles one target of a targeting part (`max` > 1: several can be chosen). */
     fun setTarget(uid: Long, part: Int, ref: String, max: Int) = edit { s -> s.update(uid) { Editing.setTarget(it, part, ref, max) } }
+
+    /** Activates an ability from a permanent on the board, or (`null`) from a copy outside the game. */
+    fun setSource(uid: Long, boardId: String?) = edit { s -> s.update(uid) { Editing.setSource(it, boardId?.let { id -> s.boardCard(id) }) } }
 
     /** A spell put on the stack as already cast, or cast for real so the board's permanents trigger. */
     fun setCast(uid: Long, cast: Boolean) = edit { it.update(uid) { i -> i.copy(cast = cast) } }

@@ -21,7 +21,8 @@ controller") are disabled with the reason. Tapping an option puts it on top, wit
 
 | What | Default |
 |---|---|
-| controller | the opponent of whoever controls the object below (a stack usually goes back and forth); A on an empty stack |
+| controller | the opponent of whoever controls the object below (a stack usually goes back and forth); A on an empty stack. An ability or trigger of a card that is on the board belongs to that permanent's controller |
+| an activated ability of a card on the board | activated from that permanent: its costs are paid now (tapping, sacrificing), so what that triggers happens too |
 | a target on the stack (Counterspell, Stifle) | the topmost object below it that it can target, preferring the opponent's |
 | "any target", "target player" | the opponent |
 | "target creature/permanent" | an unspecified one (the engine adds a blank placeholder and lists the assumption) |
@@ -33,6 +34,7 @@ default). The card shows an orange label while a target is missing.
 
 **Item sheet.** Controller (A/B), "Already cast" or "Cast now" (cast for real: the board's
 permanents see it being cast, so Young Pyromancer and similar triggers go on the stack above it),
+for an ability of a card on the board "Activated from" that permanent or from outside the game,
 modes, X, kicker, targets per targeting part (players, permanents on the board, cards in a graveyard
 or exile, objects below it on the stack, "Does not matter"), and, when the engine asks for it, the paid object the effect uses
 (Fling's sacrificed creature). Remove from stack, move to the top.
@@ -82,7 +84,7 @@ The current stack is saved automatically and comes back when the app is reopened
 |---|---|
 | `model/Model.kt` | `Situation` (stack top first, board, life, active player), `StackItem`, `BoardCard`; editing operations that keep targets legal (moving an item above its target clears that target) |
 | `model/Editing.kt` | defaults for new items, targets, modes; which permanents and stack objects a target spec accepts |
-| `model/ScenarioJson.kt` | `Situation` ⇄ `stack-scenario/1`. Items become `put` actions (or `cast` for "Cast now"), ids `s1`, `s2`, …, references `@s1`. Reading keeps whatever the editor cannot show as `raw`: such a scenario runs as written and its stack is shown, but it cannot be edited |
+| `model/ScenarioJson.kt` | `Situation` ⇄ `stack-scenario/1`. Items become `put` actions (`cast` for "Cast now", `activate` for an ability activated from the board), ids `s1`, `s2`, …, references `@s1`. Reading keeps whatever the editor cannot show as `raw`: such a scenario runs as written and its stack is shown, but it cannot be edited |
 | `model/RunResult.kt` | the result JSON as Kotlin data |
 | `model/Resolution.kt` | step-by-step display of one run; answering a question appends to `choices` and runs again from the start (deterministic, milliseconds), so nothing is ever paused inside the engine |
 | `engine/EngineHost.kt` | unpacks `forge-res.zip` on the first launch of a build, loads the card database in the background, runs every engine call on the engine thread |
@@ -114,7 +116,7 @@ Tests:
 
 ```
 gradlew :resolver-core:test          # engine: 50 TestNG tests (golden scenarios, catalog, ...)
-gradlew :app:testDebugUnitTest       # app model against the real engine: 15 TestNG tests
+gradlew :app:testDebugUnitTest       # app model against the real engine: 16 TestNG tests
 ```
 
 The app's unit tests (`android/app/src/test`) build situations the way the UI does, write the
@@ -141,5 +143,5 @@ downloads are untested. Things to look at first:
 Known gaps: damage divided among several targets (Fire) is not supported by the format; the board
 editor has no libraries or unknown cards (scenarios that use them, or a prelude, open read-only);
 the trigger suggestions of plan option 3 are not built ("Cast now" covers the case of a board that
-reacts to a cast); abilities of a permanent on the board are put from a copy outside the game, not
-activated from that permanent; no light theme; texts are English only.
+reacts to a cast); triggers are always put from a copy of the card outside the game; no light theme;
+texts are English only.

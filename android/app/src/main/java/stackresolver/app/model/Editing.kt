@@ -27,16 +27,24 @@ object Editing {
      * current top object (a stack usually goes back and forth), targets get defaults, and a modal
      * object starts with the first modes whose targets all have a default.
      */
-    fun newItem(uid: Long, info: CardInfo, option: StackOption, stack: List<StackItem>): StackItem {
-        val controller = stack.firstOrNull()?.controller?.let { other(it) } ?: "A"
+    fun newItem(uid: Long, info: CardInfo, option: StackOption, stack: List<StackItem>, board: List<BoardCard> = emptyList()): StackItem {
+        // an activated ability of a card on the board is activated from it (its costs are paid now);
+        // a trigger of a card on the board belongs to that permanent's controller
+        val permanent = if (option.kind() == "spell") null else board.firstOrNull { it.onBattlefield && it.card == info.name() }
+        val controller = permanent?.controller ?: stack.firstOrNull()?.controller?.let { other(it) } ?: "A"
         val modes = if (option.modes().isEmpty()) emptyList() else defaultModes(option, controller, stack)
         return StackItem(
             uid = uid, card = info.name(), kind = option.kind(), label = option.label(), text = option.text(),
             face = option.face(), alt = option.alt(), index = option.index(), controller = controller,
             targets = targetSpecs(option, modes).map { defaultTarget(it, controller, stack) },
             x = if (option.xRequired()) 1 else null, modes = modes,
+            source = permanent?.id?.takeIf { option.kind() == "ability" },
         )
     }
+
+    /** Activates the ability from a permanent on the board (`null`: from outside the game). */
+    fun setSource(item: StackItem, permanent: BoardCard?): StackItem =
+        item.copy(source = permanent?.id, controller = permanent?.controller ?: item.controller)
 
     private fun defaultModes(option: StackOption, controller: String, below: List<StackItem>): List<Int> {
         val n = option.minModes().coerceAtLeast(1)

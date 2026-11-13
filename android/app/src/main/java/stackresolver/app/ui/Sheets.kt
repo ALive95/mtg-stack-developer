@@ -104,6 +104,21 @@ private fun ItemSheet(vm: AppViewModel, item: StackItem) {
             }
         }
 
+        val sources = s.permanents.filter { it.card == item.card }
+        if (item.kind == "ability" && sources.isNotEmpty()) {
+            SectionLabel("Activated from")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Outside the game", item.source == null, onClick = { vm.setSource(item.uid, null) })
+                for (p in sources) Chip("${p.card} (${p.controller}'s battlefield)", item.source == p.id, onClick = { vm.setSource(item.uid, p.id) })
+            }
+            Text(
+                if (item.source != null) "Activated now from the permanent on the board: its costs are paid now (tapping, sacrificing it), " +
+                    "so what that triggers happens too."
+                else "Put on the stack with its costs already paid; the permanent on the board is not involved.",
+                fontSize = 12.sp, color = Palette.Muted,
+            )
+        }
+
         if (item.isSpell) {
             SectionLabel("How it got on the stack")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

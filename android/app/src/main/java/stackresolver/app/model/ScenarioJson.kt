@@ -90,7 +90,11 @@ object ScenarioJson {
 
     private fun put(item: StackItem): JsonObject = JsonObject().apply {
         addProperty("id", item.id)
-        addProperty(if (item.cast && item.isSpell) "cast" else "put", item.card)
+        when {
+            item.kind == "ability" && item.source != null -> addProperty("activate", item.source)
+            item.cast && item.isSpell -> addProperty("cast", item.card)
+            else -> addProperty("put", item.card)
+        }
         addProperty("player", item.controller)
         item.face?.let { addProperty("face", it) }
         item.alt?.let { addProperty("alt", it) }
@@ -179,17 +183,21 @@ object ScenarioJson {
         for (ae in root.getAsJsonArray("actions") ?: JsonArray()) {
             val a = ae.asJsonObject
             val cast = a.has("cast")
-            val card = (a.get("put") ?: a.get("cast"))?.takeIf { it.isJsonPrimitive }?.asString
-            if (card == null || board.any { it.id == card } || (cast && (a.has("ability") || a.has("trigger") || !a.has("player")))) {
+            // an ability activated from a permanent on the board, by its id
+            val activated = a.get("activate")?.takeIf { it.isJsonPrimitive }?.asString?.let { id -> board.firstOrNull { it.id == id && it.onBattlefield } }
+            val card = activated?.card ?: (a.get("put") ?: a.get("cast"))?.takeIf { it.isJsonPrimitive }?.asString
+            if (card == null || (activated == null && board.any { it.id == card }) || (a.has("activate") && activated == null) ||
+                (cast && (a.has("ability") || a.has("trigger") || !a.has("player")))) {
                 editable = false
                 continue
             }
             val kind = when {
-                a.has("ability") -> "ability"
+                activated != null || a.has("ability") -> "ability"
                 a.has("trigger") -> "trigger"
                 else -> "spell"
             }
-            val index = (a.get("ability") ?: a.get("trigger"))?.let { if (it.isJsonPrimitive && it.asJsonPrimitive.isNumber) it.asInt else if (it.isJsonPrimitive && it.asJsonPrimitive.isBoolean) 1 else -1 } ?: 0
+            val index = (a.get("ability") ?: a.get("trigger"))?.let { if (it.isJsonPrimitive && it.asJsonPrimitive.isNumber) it.asInt else if (it.isJsonPrimitive && it.asJsonPrimitive.isBoolean) 1 else -1 }
+                ?: if (activated != null) 1 else 0
             if (index < 0 || a.has("from") || a.has("count")) editable = false
             val item = StackItem(
                 uid = uid,
@@ -200,13 +208,14 @@ object ScenarioJson {
                 face = a.get("face")?.asString,
                 alt = a.get("alt")?.asString,
                 index = index.coerceAtLeast(0),
-                controller = a.get("player")?.asString ?: "A",
+                controller = a.get("player")?.asString ?: activated?.controller ?: "A",
                 targets = targetsOf(a.get("targets")),
                 x = a.get("x")?.asInt,
                 modes = a.getAsJsonArray("modes")?.mapNotNull { m -> m.asJsonPrimitive.takeIf { it.isNumber }?.asInt.also { if (it == null) editable = false } } ?: emptyList(),
                 kicker = a.get("kicker")?.let { if (it.asJsonPrimitive.isBoolean) (if (it.asBoolean) 1 else 0) else it.asInt } ?: 0,
                 costs = a.getAsJsonObject("costs")?.entrySet()?.associate { (k, v) -> k to (if (v.isJsonArray) v.asJsonArray.map { it.asString } else listOf(v.asString)) } ?: emptyMap(),
                 cast = cast,
+                source = activated?.id,
             )
             a.get("id")?.asString?.let { idMap[it] = item.id }
             stack.add(0, item)

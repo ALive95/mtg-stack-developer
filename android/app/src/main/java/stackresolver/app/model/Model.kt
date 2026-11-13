@@ -17,6 +17,9 @@ fun other(player: String) = if (player == "A") "B" else "A"
  * @param targets one list of references per targeting part ("A", a board id, "@s3", "?")
  * @param modes   chosen modes, 1-based, in ascending order
  * @param costs   paid objects the effect looks at ("sacrifice" → board ids), as the engine asks for them
+ * @param source  for an activated ability: the permanent on the board it is activated from (scenario
+ *                `activate`), so its costs are paid now (sacrificing it can trigger a Blood Artist);
+ *                `null`: put on the stack from a copy outside the game, costs already paid
  * @param cast    a spell cast for real (scenario `cast`) rather than put on the stack as already cast:
  *                the permanents on the board see it being cast, so their triggers (Young Pyromancer,
  *                "whenever an opponent casts") go on the stack above it
@@ -37,6 +40,7 @@ data class StackItem(
     val kicker: Int = 0,
     val costs: Map<String, List<String>> = emptyMap(),
     val cast: Boolean = false,
+    val source: String? = null,
 ) {
     /** The scenario id of this object: its action id and the instance id of its card. */
     val id: String get() = "s$uid"
@@ -148,7 +152,10 @@ data class Situation(
         copy(
             board = board.filter { it.id != id },
             stack = stack.map { item ->
-                item.withoutTarget(id).copy(costs = item.costs.mapValues { (_, v) -> v - id }.filterValues { it.isNotEmpty() })
+                item.withoutTarget(id).copy(
+                    costs = item.costs.mapValues { (_, v) -> v - id }.filterValues { it.isNotEmpty() },
+                    source = item.source.takeIf { it != id },
+                )
             },
         )
 
