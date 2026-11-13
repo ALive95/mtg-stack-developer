@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -92,16 +93,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val loadingInfo = HashSet<String>()
 
     private var searchJob: Job? = null
+
+    /** Nothing started here may crash the app: errors become a message. */
+    private val safe = CoroutineExceptionHandler { _, e ->
+        Log.e("StackResolver", "background task failed", e)
+        viewModelScope.launch(Dispatchers.Main) { message = "Something went wrong: ${e.message ?: e.javaClass.simpleName}" }
+    }
     private val currentFile = File(app.filesDir, "current.json")
     val savedDir = File(app.filesDir, "saved").apply { mkdirs() }
 
     init {
         CardImages.init(app)
-        viewModelScope.launch {
-            EngineHost.start(app) { s -> viewModelScope.launch(Dispatchers.Main) { engine = s } }
+        viewModelScope.launch(safe) {
+            EngineHost.start(app) { s -> viewModelScope.launch(Dispatchers.Main + safe) { engine = s } }
         }
         // the situation from last time, if any (after the engine is up, to look up the cards)
-        viewModelScope.launch {
+        viewModelScope.launch(safe) {
             val text = withContext(Dispatchers.IO) { currentFile.takeIf { it.isFile }?.readText() }
             if (text != null) {
                 try {
@@ -123,11 +130,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun info(name: String): CardInfo? {
         if (infos.containsKey(name)) return infos[name]
         if (loadingInfo.add(name)) {
-            viewModelScope.launch {
-                waitForEngine()
-                val i = EngineHost.info(name)
-                infos[name] = i
-                loadingInfo.remove(name)
+            viewModelScope.launch(safe) {
+                try {
+                    waitForEngine()
+                    infos[name] = EngineHost.info(name)
+                } finally {
+                    loadingInfo.remove(name)
+                }
             }
         }
         return null
@@ -162,7 +171,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         searching = true
-        searchJob = viewModelScope.launch {
+        searchJob = viewModelScope.launch(safe) {
             delay(180)
             waitForEngine()
             val found = EngineHost.search(q, 30)
@@ -198,7 +207,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // fill in labels and texts of items read from a file, once their cards are known
         val missing = s.stack.filter { it.text.isEmpty() }
         if (missing.isNotEmpty()) {
-            viewModelScope.launch {
+            viewModelScope.launch(safe) {
                 for (item in missing) {
                     val info = infoNow(item.card) ?: continue
                     val o = Editing.optionFor(info.options(), item) ?: continue
@@ -210,7 +219,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun persist() {
         val s = situation
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO + safe) {
             try {
                 currentFile.writeText(ScenarioJson.pretty(ScenarioJson.export(s)))
             } catch (e: Exception) {
@@ -392,7 +401,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Computes on the engine thread, then applies the result here (main thread). */
     private fun <T> engineCall(compute: () -> T, then: (T) -> Unit) {
         busy = true
-        viewModelScope.launch {
+        viewModelScope.launch(safe) {
             try {
                 waitForEngine()
                 val v = withContext(EngineHost.dispatcher) { compute() }

@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -467,6 +468,7 @@ private fun SearchResults(vm: AppViewModel, modifier: Modifier) {
 @Composable
 private fun SearchResult(vm: AppViewModel, name: String, target: SearchTarget) {
     val info = vm.info(name)
+    val focus = LocalFocusManager.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             CardThumb(name, info)
@@ -485,7 +487,7 @@ private fun SearchResult(vm: AppViewModel, name: String, target: SearchTarget) {
                 label = target.zone.replaceFirstChar { it.uppercase() }, kind = "spell",
                 text = if (ok) "Put ${info.name()} into player ${target.player}'s ${target.zone}" else "Not a permanent card",
                 note = null, enabled = ok,
-            ) { vm.addToBoard(info.name(), target.player, target.zone) }
+            ) { focus.clearFocus(); vm.addToBoard(info.name(), target.player, target.zone) }
             return@Column
         }
         for (o in info.options()) {
@@ -497,7 +499,7 @@ private fun SearchResult(vm: AppViewModel, name: String, target: SearchTarget) {
                     else -> null
                 },
                 enabled = o.addable(),
-            ) { vm.add(info, o) }
+            ) { focus.clearFocus(); vm.add(info, o) }
         }
     }
 }
