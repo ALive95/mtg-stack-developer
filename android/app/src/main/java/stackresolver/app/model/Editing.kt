@@ -71,8 +71,11 @@ object Editing {
     }
 
     /** Whether a permanent with this type line can be offered as a target (the engine has the last word). */
-    fun matchesPermanent(spec: TargetSpec, typeLine: String?): Boolean {
-        if (!spec.zones().contains("battlefield")) return false
+    fun matchesPermanent(spec: TargetSpec, typeLine: String?): Boolean = matchesCard(spec, typeLine, "battlefield")
+
+    /** Whether a card in `zone` with this type line can be offered as a target (the engine has the last word). */
+    fun matchesCard(spec: TargetSpec, typeLine: String?, zone: String): Boolean {
+        if (!spec.zones().contains(zone)) return false
         val type = typeLine?.lowercase() ?: return true
         return spec.kinds().any { k ->
             when (k) {

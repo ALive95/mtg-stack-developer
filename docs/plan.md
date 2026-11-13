@@ -210,8 +210,8 @@ Done early because it is the second biggest risk.
 *Written 12–13 Nov 2026 (`docs/android-app.md`); compiled against the real AndroidX/Compose jars and the model tested on the JVM, but not yet run on a device.*
 
 - [x] Card search over the local Forge card DB (offline, `CardCatalog.search`). Images via the Scryfall API, cached, never bundled. A found card can go on the stack as its spell (or a face, or an alternative cost such as flashback), any activated ability, or any triggered ability (`CardCatalog.info`).
-- [x] Battlefield editor for players A/B: add cards, set tapped/counters/damage/controller, life, whose turn. *(No hands, graveyards, libraries yet.)*
-- [x] Target picker per targeting part: players, permanents on the board, stack objects below, "does not matter"; modes, X, kicker, paid objects the engine asks for; "Cast now" (cast for real, so the board triggers). *(Not yet: targets in graveyards.)*
+- [x] Battlefield editor for players A/B: add cards, set tapped/counters/damage/controller, life, whose turn; known cards in hand, graveyard, exile. *(No libraries or unknown cards yet.)*
+- [x] Target picker per targeting part: players, permanents on the board, cards in a graveyard/exile, stack objects below, "does not matter"; modes, X, kicker, paid objects the engine asks for; "Cast now" (cast for real, so the board triggers).
 - [x] Visual stack (top at the bottom, long-press to drag), Resolve next (the step's changes on a card) / Resolve all, question sheets for `needs_input` (yes/no, order, pick one or several, engine default, take back an answer).
 - [x] Final summary (life, created, moved, assumptions, warnings, engine decisions, game log); the engine's board after each step (`"boards": true`). *(Not yet: highlights of changed cards, temporary effects with duration.)*
 - [x] Save scenarios locally (JSON files), export/import JSON, share via Android share sheet, open `.json` files; the current stack is kept between launches.
@@ -257,7 +257,7 @@ Done early because it is the second biggest risk.
 ## 10. Immediate next steps
 
 1. Build and run the Phase 5 app in Android Studio (`docs/android-app.md`, "State of this version"); fix what breaks on the device.
-2. Then: targets in graveyards, trigger suggestions when a spell is added with a board (option 3), hands/graveyards in the board editor.
+2. Then: trigger suggestions when a spell is added with a board (option 3), activating abilities of permanents on the board, libraries in the board editor.
 3. Pick the app name and `applicationId` before the closed test (Phase 7).
 
 ## 11. Progress log
@@ -301,7 +301,7 @@ Done early because it is the second biggest risk.
 
 **12–13 Nov 2026 (autonomous session) — Phase 5: the app.** The spike screen is replaced by the app of the design canvas (details and a test checklist in `docs/android-app.md`).
 - Engine API for the app: `CardCatalog.search` (ranked name search) and `CardCatalog.info` (characteristics and every stack option with target specs, modes and their targets, X, kicker; mana abilities and unsupported triggers flagged); CLI `search` and `card`. `"options": {"boards": true}` adds the board before resolving and after each step. Stack mode: graveyard alternative costs (flashback, escape, ...) start in the graveyard, so the card is exiled (golden 33). 50 engine tests pass.
-- App: visual stack with drag to reorder, search with all options per card, item sheet (controller, "Already cast"/"Cast now", modes, X, kicker, targets, paid objects), board editor, step-by-step resolution with the step's changes, Resolve all, question sheets, summary, examples (golden scenarios as assets), save/open/share/import, report, About with the Fan Content notice, Scryfall images with a drawn fallback.
-- The model is plain Kotlin (`model/`) and tested on the JVM against the real engine (14 TestNG tests, `gradlew :app:testDebugUnitTest`), including every golden scenario read into the editor and back.
+- App: visual stack with drag to reorder, search with all options per card, item sheet (controller, "Already cast"/"Cast now", modes, X, kicker, targets incl. graveyard cards, paid objects), board editor (battlefield, hand, graveyard, exile), step-by-step resolution with the step's changes, Resolve all, question sheets, summary, examples (golden scenarios as assets), save/open/share/import, report, About with the Fan Content notice, Scryfall images with a drawn fallback.
+- The model is plain Kotlin (`model/`) and tested on the JVM against the real engine (15 TestNG tests, `gradlew :app:testDebugUnitTest`), including every golden scenario read into the editor and back.
 - Verification: the cloud workspace has no Gradle/Android SDK access, so the app's Kotlin was compiled with Kotlin 2.2.10 + the Compose compiler against the AndroidX/Compose jars from the PC's Gradle cache (connected for this session). Not run on a device yet.
 - Delivery: the commits are in `build/transfer/stack-update.bundle` on the PC and the files are already in the working tree (see the session summary for the two git commands).

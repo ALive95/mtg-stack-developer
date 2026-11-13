@@ -65,7 +65,8 @@ fun BoardView(vm: AppViewModel) {
         }
         Text(
             "The board is optional. Its permanents react while the stack resolves (Academy Manufactor, Reckless Fireweaver, " +
-                "death triggers) and can be targets. Tap a permanent to tap it, add counters or damage.",
+                "death triggers) and can be targets. Tap a permanent to tap it, add counters or damage. Cards in a hand, " +
+                "graveyard or exile are only needed when something looks at them (a graveyard target, a discard).",
             fontSize = 12.sp, color = Palette.Muted,
         )
     }
@@ -94,7 +95,7 @@ private fun EditablePlayer(vm: AppViewModel, p: String) {
     val life = s.life[p] ?: 20
     PlayerSection(p, "") {
         Stepper(life, onChange = { vm.setLife(p, it) }, min = -99, label = "Life")
-        val cards = s.board.filter { it.controller == p }
+        val cards = s.board.filter { it.controller == p && it.onBattlefield }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (c in cards) {
                 val info = vm.info(c.card)
@@ -112,6 +113,18 @@ private fun EditablePlayer(vm: AppViewModel, p: String) {
                 }
             }
             PermanentChip("+ Add a permanent", token = false, dashed = true) { vm.searchFor(SearchTarget.Board(p)) }
+        }
+        // known cards in the other zones: targets in a graveyard (Deathrite Shaman), cards to discard, ...
+        for (zone in listOf("hand", "graveyard", "exile")) {
+            val inZone = s.board.filter { it.owner == p && it.zone == zone }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(zone.replaceFirstChar { it.uppercase() }, fontSize = 12.sp, color = Palette.Muted)
+                if (zone == "hand" && inZone.isEmpty()) Text("(not tracked)", fontSize = 12.sp, color = Palette.Faint)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (c in inZone) PermanentChip(c.card, token = false) { vm.selectedBoard = c.id }
+                PermanentChip("+ Add", token = false, dashed = true) { vm.searchFor(SearchTarget.Board(p, zone)) }
+            }
         }
     }
 }
@@ -168,6 +181,14 @@ fun BoardCardSheet(vm: AppViewModel, id: String) {
         if (info != null) {
             Text(listOf(info.manaCost(), info.typeLine()).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 13.sp, color = Palette.Muted)
             Text(info.text(), fontSize = 13.sp, color = Palette.TextSoft)
+        }
+        if (!c.onBattlefield) {
+            Text("In player ${c.owner}'s ${c.zone}.", fontSize = 13.sp, color = Palette.Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DangerButton("Remove", Modifier.weight(1f)) { vm.removeBoardCard(id) }
+                AccentButton("Done", Modifier.weight(1f)) { vm.selectedBoard = null }
+            }
+            return@Sheet
         }
         SectionLabel("Controlled by")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

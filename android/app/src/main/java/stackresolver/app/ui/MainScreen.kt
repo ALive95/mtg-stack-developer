@@ -262,7 +262,7 @@ fun refLabel(vm: AppViewModel, ref: String): String {
         ref == "A" || ref == "B" -> "Player $ref"
         ref.startsWith("?") -> "unspecified" + if (ref.length > 1) " ${ref.substring(1)}" else ""
         ref.startsWith("@s") -> s.stack.firstOrNull { it.ref == ref }?.let { it.face ?: it.card } ?: ref
-        else -> s.boardCard(ref)?.let { "${it.card} (${it.controller})" } ?: vm.resolution?.board?.players?.values
+        else -> s.boardCard(ref)?.let { if (it.onBattlefield) "${it.card} (${it.controller})" else "${it.card} (${it.owner}'s ${it.zone})" } ?: vm.resolution?.board?.players?.values
             ?.flatMap { it.battlefield }?.firstOrNull { it.id == ref }?.name ?: vm.resolution?.stack?.firstOrNull { it.source == ref }?.name ?: ref
     }
 }
@@ -451,7 +451,7 @@ private fun SearchResults(vm: AppViewModel, modifier: Modifier) {
         item {
             Gap(14.dp)
             if (target is SearchTarget.Board) {
-                Text("Add to player ${target.player}'s battlefield", color = Palette.Muted, fontSize = 12.sp)
+                Text("Add to player ${target.player}'s ${target.zone}", color = Palette.Muted, fontSize = 12.sp)
             }
         }
         if (vm.results.isEmpty()) {
@@ -480,11 +480,12 @@ private fun SearchResult(vm: AppViewModel, name: String, target: SearchTarget) {
         }
         if (info == null) return@Column
         if (target is SearchTarget.Board) {
+            val ok = target.zone != "battlefield" || info.permanent()
             OptionButton(
-                label = "Battlefield", kind = "spell",
-                text = if (info.permanent()) "Put ${info.name()} onto player ${target.player}'s battlefield" else "Not a permanent card",
-                note = null, enabled = info.permanent(),
-            ) { vm.addToBoard(info.name(), target.player) }
+                label = target.zone.replaceFirstChar { it.uppercase() }, kind = "spell",
+                text = if (ok) "Put ${info.name()} into player ${target.player}'s ${target.zone}" else "Not a permanent card",
+                note = null, enabled = ok,
+            ) { vm.addToBoard(info.name(), target.player, target.zone) }
             return@Column
         }
         for (o in info.options()) {
@@ -567,7 +568,7 @@ private fun SearchField(vm: AppViewModel, modifier: Modifier) {
             val board = vm.searchTarget as? SearchTarget.Board
             if (vm.query.isEmpty()) {
                 Text(
-                    if (board != null) "Card for player ${board.player}'s battlefield" else if (vm.ready) "Search a card to add" else "Loading cards…",
+                    if (board != null) "Card for player ${board.player}'s ${board.zone}" else if (vm.ready) "Search a card to add" else "Loading cards…",
                     color = Palette.Faint, fontSize = 15.sp, maxLines = 1,
                 )
             }

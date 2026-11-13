@@ -148,8 +148,9 @@ private fun ItemSheet(vm: AppViewModel, item: StackItem) {
                 if (spec.canTargetPlayers()) {
                     for (p in listOf("A", "B")) Chip("Player $p", p in chosen, onClick = { vm.setTarget(item.uid, part, p, spec.max()) })
                 }
-                for (c in s.board.filter { vm.matchesPermanent(spec, it.card) }) {
-                    Chip("${c.card} (${c.controller})", c.id in chosen, onClick = { vm.setTarget(item.uid, part, c.id, spec.max()) })
+                for (c in s.board.filter { vm.matchesBoardCard(spec, it) }) {
+                    val where = if (c.onBattlefield) c.controller else "${c.owner}'s ${c.zone}"
+                    Chip("${c.card} ($where)", c.id in chosen, onClick = { vm.setTarget(item.uid, part, c.id, spec.max()) })
                 }
                 if (spec.onStack()) {
                     for (below in s.below(item.uid).filter { vm.matchesStackKind(spec, it.kind) }) {
@@ -163,8 +164,9 @@ private fun ItemSheet(vm: AppViewModel, item: StackItem) {
                 Text("Nothing below it on the stack can be its target. Put the object it targets on the stack first, below this one.",
                     fontSize = 12.sp, color = Palette.Muted)
             }
-            if (spec.zones().any { it != "battlefield" && it != "stack" } && !spec.canTargetPlayers()) {
-                Text("Targets in a ${spec.zones().joinToString("/")} are not supported by the editor yet.", fontSize = 12.sp, color = Palette.Muted)
+            val zones = spec.zones().filter { it != "battlefield" && it != "stack" }
+            if (zones.isNotEmpty() && s.board.none { vm.matchesBoardCard(spec, it) }) {
+                Text("Its target is a card in a ${zones.joinToString(" or ")}: add one in the Board view first.", fontSize = 12.sp, color = Palette.Muted)
             }
         }
 
@@ -178,7 +180,7 @@ private fun ItemSheet(vm: AppViewModel, item: StackItem) {
         for (kind in costKinds) {
             SectionLabel("Paid with ($kind): pick it on player ${item.controller}'s board")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (c in s.board.filter { it.controller == item.controller }) {
+                for (c in s.board.filter { it.controller == item.controller && (it.onBattlefield || kind == "discard") }) {
                     Chip(c.card, c.id in (item.costs[kind] ?: emptyList()), onClick = { vm.setCost(item.uid, kind, c.id) })
                 }
             }

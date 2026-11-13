@@ -55,9 +55,11 @@ object ScenarioJson {
             po.addProperty("id", p)
             val life = s.life[p] ?: 20
             if (life != 20) po.addProperty("life", life)
-            val bf = JsonArray()
-            for (c in s.board.filter { it.owner == p }) bf.add(boardCard(c))
-            if (bf.size() > 0) po.add("battlefield", bf)
+            for (zone in ZONES) {
+                val cards = JsonArray()
+                for (c in s.board.filter { it.owner == p && it.zone == zone }) cards.add(boardCard(c))
+                if (cards.size() > 0) po.add(zone, cards)
+            }
             players.add(po)
         }
         root.add("players", players)
@@ -78,6 +80,7 @@ object ScenarioJson {
     private fun boardCard(c: BoardCard): JsonObject = JsonObject().apply {
         addProperty("id", c.id)
         addProperty("card", c.card)
+        if (!c.onBattlefield) return@apply
         if (c.controller != c.owner) addProperty("controller", c.controller)
         if (c.tapped) addProperty("tapped", true)
         if (c.damage > 0) addProperty("damage", c.damage)
@@ -140,18 +143,19 @@ object ScenarioJson {
             val p = pe.asJsonObject
             val pid = p.get("id")?.asString ?: continue
             p.get("life")?.let { life[pid] = it.asInt }
-            for (zone in p.keySet()) {
-                if (zone !in setOf("id", "life", "battlefield", "library")) editable = false
+            for (key in p.keySet()) {
+                if (key !in setOf("id", "life") && key !in ZONES) editable = false
             }
-            if (p.has("library")) editable = false
-            for (ce in p.getAsJsonArray("battlefield") ?: JsonArray()) {
+            for (zone in ZONES) for (ce in p.getAsJsonArray(zone) ?: JsonArray()) {
                 if (ce.isJsonPrimitive) {
-                    board += BoardCard(id = "b${++auto}", card = ce.asString, owner = pid)
+                    board += BoardCard(id = "b${++auto}", card = ce.asString, owner = pid, zone = zone)
                     continue
                 }
                 val c = ce.asJsonObject
                 val card = c.get("card")?.asString
-                if (card == null || c.keySet().any { it !in setOf("id", "card", "tapped", "counters", "damage", "controller", "count", "summoningSick") }) {
+                val allowed = if (zone == "battlefield") setOf("id", "card", "tapped", "counters", "damage", "controller", "count", "summoningSick")
+                else setOf("id", "card", "count")
+                if (card == null || c.keySet().any { it !in allowed }) {
                     editable = false
                     continue
                 }
@@ -159,7 +163,7 @@ object ScenarioJson {
                 repeat(count) { i ->
                     val id = c.get("id")?.asString?.let { if (count > 1) "$it${i + 1}" else it } ?: "b${++auto}"
                     board += BoardCard(
-                        id = id, card = card, owner = pid,
+                        id = id, card = card, owner = pid, zone = zone,
                         controller = c.get("controller")?.asString ?: pid,
                         tapped = c.get("tapped")?.asBoolean ?: false,
                         damage = c.get("damage")?.asInt ?: 0,

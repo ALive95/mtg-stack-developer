@@ -33,14 +33,15 @@ default). The card shows an orange label while a target is missing.
 
 **Item sheet.** Controller (A/B), "Already cast" or "Cast now" (cast for real: the board's
 permanents see it being cast, so Young Pyromancer and similar triggers go on the stack above it),
-modes, X, kicker, targets per targeting part (players, permanents on the board, objects below it on
-the stack, "Does not matter"), and, when the engine asks for it, the paid object the effect uses
+modes, X, kicker, targets per targeting part (players, permanents on the board, cards in a graveyard
+or exile, objects below it on the stack, "Does not matter"), and, when the engine asks for it, the paid object the effect uses
 (Fling's sacrificed creature). Remove from stack, move to the top.
 
 **Board view.** Optional. Per player: life, permanents (tap one to set tapped, +1/+1 and −1/−1
 counters, damage, loyalty, controller, or remove it), "+ Add a permanent" (the search bar then adds
-to that player's battlefield), and whose turn it is. Permanents react while the stack resolves and
-can be targets.
+to that player's battlefield), known cards in hand, graveyard and exile (only needed when something
+looks at them: Deathrite Shaman's graveyard targets, a discard), and whose turn it is. Permanents
+react while the stack resolves and can be targets.
 
 **Resolving.** **Resolve** runs the engine and shows the first step; each press shows the next.
 A card at the top lists what the step did (life, tokens, cards moving, objects countered, new
@@ -113,7 +114,7 @@ Tests:
 
 ```
 gradlew :resolver-core:test          # engine: 50 TestNG tests (golden scenarios, catalog, ...)
-gradlew :app:testDebugUnitTest       # app model against the real engine: 14 TestNG tests
+gradlew :app:testDebugUnitTest       # app model against the real engine: 15 TestNG tests
 ```
 
 The app's unit tests (`android/app/src/test`) build situations the way the UI does, write the
@@ -137,8 +138,8 @@ downloads are untested. Things to look at first:
 5. API 26–28: Forge and our code use some Java 16+ library calls (`Stream.toList`, `List.copyOf`);
    core library desugaring should cover them, but it has not been tried on an old Android.
 
-Known gaps: targets in graveyards (Deathrite Shaman's abilities) cannot be picked in the editor
-yet; damage divided among several targets (Fire) is not supported by the format; the board editor
-has no hands, graveyards or libraries (scenarios that use them open read-only); the trigger
-suggestions of plan option 3 are not built ("Cast now" covers the case of a board that reacts to a
-cast); no light theme; texts are English only.
+Known gaps: damage divided among several targets (Fire) is not supported by the format; the board
+editor has no libraries or unknown cards (scenarios that use them, or a prelude, open read-only);
+the trigger suggestions of plan option 3 are not built ("Cast now" covers the case of a board that
+reacts to a cast); abilities of a permanent on the board are put from a copy outside the game, not
+activated from that permanent; no light theme; texts are English only.

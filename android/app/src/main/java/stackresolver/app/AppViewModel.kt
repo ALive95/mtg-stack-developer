@@ -34,7 +34,7 @@ enum class Screen { MAIN, EXAMPLES, SAVED, ABOUT, ENGINE_CHECK }
 /** Where a card picked in the search goes: on the stack, or onto a player's battlefield. */
 sealed interface SearchTarget {
     data object Stack : SearchTarget
-    data class Board(val player: String) : SearchTarget
+    data class Board(val player: String, val zone: String = "battlefield") : SearchTarget
 }
 
 /** A saved or built-in scenario, for the lists. */
@@ -237,6 +237,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Whether a permanent can be offered as a target for the spec (by its printed types; the engine decides). */
     fun matchesPermanent(spec: TargetSpec, card: String): Boolean = Editing.matchesPermanent(spec, info(card)?.typeLine())
 
+    /** Whether a card of the board (any zone) can be offered as a target for the spec. */
+    fun matchesBoardCard(spec: TargetSpec, c: stackresolver.app.model.BoardCard): Boolean =
+        Editing.matchesCard(spec, info(c.card)?.typeLine(), c.zone)
+
     fun setController(uid: Long, player: String) = edit { it.update(uid) { i -> i.copy(controller = player) } }
 
     /** Sets or toggles one target of a targeting part (`max` > 1: several can be chosen). */
@@ -272,8 +276,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- editing the board ----------------------------------------------------------------------------
 
-    fun addToBoard(card: String, player: String) {
-        edit { it.addBoardCard(card, player) }
+    fun addToBoard(card: String, player: String, zone: String = "battlefield") {
+        edit { it.addBoardCard(card, player, zone) }
         clearSearch()
         view = MainView.BOARD
     }

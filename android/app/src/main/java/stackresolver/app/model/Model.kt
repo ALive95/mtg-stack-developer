@@ -47,7 +47,14 @@ data class StackItem(
     val isSpell: Boolean get() = kind == "spell"
 }
 
-/** A permanent on the battlefield before anything resolves. */
+/** Zones the board editor shows, besides the stack. */
+val ZONES = listOf("battlefield", "hand", "graveyard", "exile")
+
+/**
+ * A card in a player's zone before anything resolves: usually a permanent on the battlefield, or a
+ * known card in a hand, graveyard or exile (a target for Deathrite Shaman, a card to discard).
+ * Tapped, counters, damage and controller only apply on the battlefield.
+ */
 data class BoardCard(
     val id: String,
     val card: String,
@@ -56,8 +63,11 @@ data class BoardCard(
     val tapped: Boolean = false,
     val counters: Map<String, Int> = emptyMap(),
     val damage: Int = 0,
+    val zone: String = "battlefield",
 ) {
     val plusCounters: Int get() = counters["+1/+1"] ?: 0
+
+    val onBattlefield: Boolean get() = zone == "battlefield"
 }
 
 /**
@@ -121,12 +131,15 @@ data class Situation(
         return copy(stack = fixed)
     }
 
-    fun addBoardCard(card: String, owner: String): Situation {
+    fun addBoardCard(card: String, owner: String, zone: String = "battlefield"): Situation {
         var n = 1
         val ids = board.map { it.id }.toSet()
         while ("b$n" in ids) n++
-        return copy(board = board + BoardCard(id = "b$n", card = card, owner = owner))
+        return copy(board = board + BoardCard(id = "b$n", card = card, owner = owner, zone = zone))
     }
+
+    /** Permanents (cards on the battlefield) only. */
+    val permanents: List<BoardCard> get() = board.filter { it.onBattlefield }
 
     fun updateBoard(id: String, change: (BoardCard) -> BoardCard): Situation =
         copy(board = board.map { if (it.id == id) change(it) else it })

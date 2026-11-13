@@ -94,6 +94,24 @@ class EditingTest {
     }
 
     @Test
+    fun targetInAGraveyard() {
+        // Deathrite Shaman's second ability exiles an instant or sorcery card from a graveyard
+        var s = Situation().addBoardCard("Lightning Bolt", "B", zone = "graveyard")
+        val spec = CardCatalog.info("Deathrite Shaman")!!.options().first { it.kind() == "ability" && it.index() == 2 }.targets()[0]
+        assertTrue(Editing.matchesCard(spec, CardCatalog.info("Lightning Bolt")!!.typeLine(), "graveyard"))
+        assertTrue(!Editing.matchesCard(spec, CardCatalog.info("Lightning Bolt")!!.typeLine(), "battlefield"))
+        s = s.add("Deathrite Shaman") { it.kind() == "ability" && it.index() == 2 }
+        assertEquals(s.stack[0].targets, listOf(emptyList<String>()), "no default for a graveyard target")
+        s = s.update(s.stack[0].uid) { Editing.setTarget(it, 0, "b1", 1) }
+        val r = Resolution.start(s, engine).toEnd()
+        assertEquals(r.result.status, "resolved", r.result.problems.toString())
+        assertEquals(r.life("B"), 18)
+        assertEquals(r.board!!.players.getValue("B").exile, listOf("Lightning Bolt"))
+        // and it survives saving
+        assertEquals(ScenarioJson.parse(ScenarioJson.pretty(ScenarioJson.export(s))).board, s.board)
+    }
+
+    @Test
     fun targetsWithSeveralChoices() {
         val item = StackItem(1, "Fire // Ice", "spell", "Fire", "", face = "Fire", targets = listOf(listOf("B")))
         val two = Editing.setTarget(item, 0, "A", 2)
