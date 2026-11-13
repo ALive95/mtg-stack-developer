@@ -159,10 +159,10 @@ The scenario JSON from section 7 of the idea document is kept as a starting poin
 
 ### Phase 2 — Android feasibility spike (≈ 3–5 days) — second gate
 Done early because it is the second biggest risk.
-- [ ] Minimal Android app (no real UI) that bundles `resolver-core` + Forge jars + `cardsfolder.zip` and runs the Phase 1 scenario, showing the log as text.
-- [ ] Build it as an AAB with `targetSdk = 36` from the start.
-- [ ] Measure: download size, cold start / card DB load time with lazy loading, memory, time per scenario on a mid-range phone (and on an older API 26–28 device).
-- [ ] Check desugaring / unsupported Java APIs (Forge's own Android build is the reference: look at how `forge-gui-android` initializes `FModel` and its GUI interface).
+- [x] Minimal Android app (no real UI) that bundles `resolver-core` + Forge jars + `cardsfolder.zip` and runs the Phase 1 scenario, showing the log as text.
+- [x] Build it with `targetSdk = 36` from the start. *(AAB not built yet.)*
+- [x] Measure: download size, cold start / card DB load time with lazy loading, memory, time per scenario (emulator, API 34). *(Still to do: a real mid-range phone and an API 26–28 device.)*
+- [ ] Check desugaring / unsupported Java APIs on API 26–28 (`Stream.toList`, `List.copyOf` are used by Forge and by us).
 
 **Targets:** card DB ready < 5 s, scenario resolved < 1 s, APK < 150 MB. If startup is too slow: load only the cards in the scenario, or pre-index.
 
