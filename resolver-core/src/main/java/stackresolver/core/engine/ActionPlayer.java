@@ -1,3 +1,17 @@
+/*
+ * ActionPlayer.java: board mode. Casts a spell or activates an ability "for real" and leaves it on the stack.
+ *
+ * Who uses it: Resolver.run calls ActionPlayer.play for every "cast" and "activate" action (and
+ * for the prelude); play() hands "put" actions to PutPlayer. Abilities (CLI/app "what can this
+ * card do") reuses candidates() and targetPrompt().
+ *
+ * What it does, in the order of the Magic casting rules (CR 601.2): choose which spell or
+ * ability, move the card to the stack, choose modes and targets, pay costs, put it on the stack
+ * so that "whenever you cast" triggers fire. Forge's own AI does the same sequence in
+ * ComputerUtil.handlePlayingSpellAbility; we repeat it step by step because the scenario, not the AI,
+ * chooses modes and targets, and mana is never paid (CostPolicy). Every choice the scenario does
+ * not give becomes a ScenarioException with needs_input, so the user is asked.
+ */
 package stackresolver.core.engine;
 
 import java.util.ArrayList;
@@ -35,6 +49,13 @@ public final class ActionPlayer {
     private ActionPlayer() {
     }
 
+    /**
+     * Performs one action. In stack mode ({@code put}) it delegates to {@link PutPlayer}.
+     *
+     * @param checkTiming if true, refuse what Forge says cannot be played now (a sorcery with a spell
+     *                    on the stack, a card in the wrong zone)
+     * @throws ScenarioException if something is wrong or missing; the run stops with that status
+     */
     public static void play(final RunContext ctx, final Play a, final boolean checkTiming) {
         if (a.put()) {
             PutPlayer.put(ctx, a);
@@ -42,11 +63,15 @@ public final class ActionPlayer {
         }
         final Game game = ctx.game;
         final String path = a.path();
+        // Which Forge Card: an id from the scenario, or a card created from a name (see sourceCard).
         final Card host = sourceCard(ctx, a);
+        // Who casts: the "player" field; else the controller (for an activation) or the owner (for a spell).
         final Player player = a.player() != null ? ctx.players.get(a.player())
                 : a.activate() ? host.getController() : host.getOwner();
 
+        // Which spell or ability of the card (front face, adventure half, flashback, ...): see choose().
         final SpellAbility base = choose(ctx, a, host, player);
+        // The activating player must be set before Forge can answer questions such as "can this be paid".
         base.setActivatingPlayer(player);
         final String what = describeAbility(ctx, base);
 
@@ -65,8 +90,10 @@ public final class ActionPlayer {
             }
             namedCosts.put(e.getKey(), cards);
         }
+        // CostPolicy.apply rewrites the cost: mana removed, choice costs kept only if the scenario named objects.
         sa.setPayCosts(CostPolicy.apply(sa, a.costs(), ctx, path));
         // timing, zone and restrictions, checked on the cost the action really pays
+        // SpellAbility.canPlay: timing (sorcery speed), zone, and "cast only if" restrictions, evaluated on the real cost.
         if (checkTiming && !sa.canPlay()) {
             throw ScenarioException.invalid(path, what + " cannot be " + (a.activate() ? "activated" : "cast")
                     + " now (timing, zone or a restriction); set options.checkTiming to false to allow it anyway");
@@ -75,31 +102,40 @@ public final class ActionPlayer {
         // the card moves to the stack first (CR 601.2a), then modes, targets and costs
         Card onStack = host;
         if (sa.isSpell()) {
+            // For split cards and adventures, tell the card which half is being cast before it moves.
             host.setSplitStateToPlayAbility(sa);
+            // GameAction.moveToStack moves the card into the Stack zone and returns the Card now on the stack (the object that carries the spell).
             onStack = game.getAction().moveToStack(host, sa);
             sa.setHostCard(onStack);
         }
+        // Reset the bookkeeping Forge keeps about what has been paid, as it would at the start of paying costs.
         sa.resetPaidHash();
         sa.setPaidLife(0);
 
         chooseModes(ctx, a, sa, what);
         chooseTargets(ctx, a, sa, player, what);
 
+        // freezeStack: while the spell is being cast, triggers it causes must wait; they are released by addAndUnfreeze.
         game.getStack().freezeStack(sa);
+        // CostPayment pays each part of the cost. payComputerCosts asks the given decision maker (our CostPolicy.Decision, not the AI) which objects to use.
         final CostPayment pay = new CostPayment(sa.getPayCosts(), sa);
         if (!pay.payComputerCosts(new CostPolicy.Decision(player, sa, namedCosts))) {
             throw ScenarioException.invalid(path + ".costs", what + ": the costs could not be paid with what is on the board");
         }
         final int before = game.getStack().size();
+        // addAndUnfreeze: puts the spell on the stack, fires the "spell cast" triggers, and lets waiting triggers through.
         game.getStack().addAndUnfreeze(sa);
         final SpellAbilityStackInstance top = game.getStack().peek();
+        // Sanity check: the new top of the stack must be our spell; otherwise Forge refused it (e.g. a target became illegal).
         if (game.getStack().size() <= before || top == null || top.getSourceCard().getId() != onStack.getId()) {
             throw ScenarioException.invalid(path, "Forge did not put " + what + " on the stack (illegal targets?)");
         }
         if (a.id() != null) {
             ctx.actionStackObjects.put(a.id(), top.getSpellAbility());
         }
+        // Keep the order of the user's own objects, to tell them apart from triggers and copies in the result.
         ctx.userStackObjects.add(top.getSpellAbility());
+        // Puts the cast triggers (and anything else waiting) onto the stack, in the right order. See StepRunner.settle.
         StepRunner.settle(ctx);
     }
 
@@ -110,6 +146,7 @@ public final class ActionPlayer {
         SpellAbility sa = base;
         if (a.kicker() > 0) {
             final List<OptionalCostValue> kickers = new ArrayList<>();
+            // Optional costs a card offers (kicker, buyback, entwine, ...); we keep only the kicker ones.
             for (final OptionalCostValue v : GameActionUtil.getOptionalCostValues(base)) {
                 if (v.getType() == OptionalCost.Kicker1 || v.getType() == OptionalCost.Kicker2) {
                     kickers.add(v);
@@ -122,12 +159,15 @@ public final class ActionPlayer {
                 throw ScenarioException.unsupported(path + ".kicker", what + ": kicked " + a.kicker()
                         + " times is not supported yet (multikicker)");
             }
+            // addOptionalCosts returns a modified copy of the spell with the kicker cost added.
             sa = GameActionUtil.addOptionalCosts(base, kickers.subList(0, a.kicker()));
         }
+        // A copy, so changes (X, targets, modes) do not alter the card's own ability object.
         sa = sa.copy(player);
         sa.setActivatingPlayer(player);
 
         // X: asked as soon as the card has X in its cost
+        // The mana part of the cost; getAmountOfX is how many X it contains.
         final CostPartMana mana = base.getPayCosts().getCostMana();
         final boolean hasX = mana != null && mana.getAmountOfX() > 0;
         if (hasX && a.x() == null) {
@@ -137,6 +177,7 @@ public final class ActionPlayer {
             throw ScenarioException.invalid(path + ".x", what + " has no X in its cost");
         }
         if (hasX) {
+            // The value chosen for X (what resolution reads as "X").
             sa.setXManaCostPaid(a.x());
         }
 
@@ -145,6 +186,7 @@ public final class ActionPlayer {
 
     // ---- which card -------------------------------------------------------------------------------
 
+    /** The Forge card the action is about: an id, a name on the battlefield (activate), or a card in hand or a new card (cast). */
     private static Card sourceCard(final RunContext ctx, final Play a) {
         final String path = a.path();
         final String src = a.source();
@@ -196,7 +238,9 @@ public final class ActionPlayer {
         c.setGameTimestamp(ctx.game.getNextTimestamp());
         final String id = a.id() != null && !ctx.hasId(a.id()) ? a.id() : ctx.autoId(c.getName());
         ctx.register(id, c);
+        // A card created by name has to be somewhere: put it in the zone the spell is cast from.
         p.getZone(from).add(c);
+        // Remembered so the result can say "assumed: Lightning Bolt was in A's hand".
         ctx.createdByActions.put(id, p.getName() + "'s " + from.name().toLowerCase());
         return c;
     }
@@ -219,6 +263,7 @@ public final class ActionPlayer {
                 if (sa.isSpell()) {
                     sa.setActivatingPlayer(player);
                     out.add(sa);
+                    // Alternative costs (flashback, evoke, ...): Forge returns one copy of the spell per way to cast it.
                     for (final SpellAbility alt : GameActionUtil.getAlternativeCosts(sa, player, false)) {
                         alt.setActivatingPlayer(player);
                         out.add(alt);
@@ -226,9 +271,11 @@ public final class ActionPlayer {
                 }
             };
             host.getSpellAbilities().forEach(add);
+            // Modal double-faced cards: the other face's spells are castable too.
             if (host.isModal() && host.hasState(CardStateName.Backside)) {
                 host.getState(CardStateName.Backside).getSpellAbilities().forEach(add);
             }
+            // Split halves and adventures can only be cast from outside the battlefield, from their original state.
             if (!host.isInPlay() && host.hasState(CardStateName.Secondary) && host.getCurrentStateName() == CardStateName.Original) {
                 host.getState(CardStateName.Secondary).getSpellAbilities().forEach(add);
             }
@@ -236,6 +283,7 @@ public final class ActionPlayer {
         return out;
     }
 
+    /** Picks the one spell or ability the action means, or throws needs_input if it is ambiguous. */
     static SpellAbility choose(final RunContext ctx, final Play a, final Card host, final Player player) {
         final String path = a.path();
         final List<SpellAbility> all = candidates(host, player, a.activate());
@@ -296,10 +344,12 @@ public final class ActionPlayer {
         return found.get(0);
     }
 
+    /** The face of the card a spell or ability belongs to (original = front). */
     private static CardStateName stateOf(final SpellAbility sa) {
         return sa.getCardStateName() == null ? CardStateName.Original : sa.getCardStateName();
     }
 
+    /** Whether the spell belongs to the face named by {@code f}: front, back, adventure, left, right or the face's name. */
     private static boolean faceMatches(final Card host, final SpellAbility sa, final String f) {
         final CardStateName st = stateOf(sa);
         return switch (f) {
@@ -312,6 +362,7 @@ public final class ActionPlayer {
         };
     }
 
+    /** The face names of those spells, for messages. */
     private static String faces(final Card host, final List<SpellAbility> sas) {
         final List<String> out = new ArrayList<>();
         for (final SpellAbility sa : sas) {
@@ -324,11 +375,13 @@ public final class ActionPlayer {
         return String.join(", ", out);
     }
 
+    /** What the player would read for a spell or ability: its description (Forge's text), else its toString. */
     static String text(final SpellAbility sa) {
         final String d = sa.getDescription();
         return d == null || d.isBlank() ? sa.toString() : d;
     }
 
+    /** Numbered list of the options, for "which one?" messages. */
     private static String list(final List<SpellAbility> sas) {
         final List<String> out = new ArrayList<>();
         for (int i = 0; i < sas.size(); i++) {
@@ -343,6 +396,7 @@ public final class ActionPlayer {
 
     // ---- modes --------------------------------------------------------------------------------------
 
+    /** Chooses the modes of a modal spell ("choose one or both"), or throws needs_input listing them. */
     static void chooseModes(final RunContext ctx, final Play a, final SpellAbility sa, final String what) {
         final String path = a.path() + ".modes";
         if (sa.getApi() != ApiType.Charm) {
@@ -351,15 +405,20 @@ public final class ActionPlayer {
             }
             return;
         }
+        // Forge keeps the modes as "Choices" sub-abilities of a Charm ability.
         final List<AbilitySub> choices = new ArrayList<>(sa.getAdditionalAbilityList("Choices"));
         for (int i = 0; i < choices.size(); i++) {
+            // CharmOrder lets the engine list the chosen modes in their printed order.
             choices.get(i).setSVar("CharmOrder", Integer.toString(i + 1));
         }
+        // Entwine: all modes, no choice.
         if (sa.isEntwine()) {
+            // chainAbilities links the chosen modes after each other so that they resolve in that order.
             CharmEffect.chainAbilities(sa, choices);
             return;
         }
         final Card source = sa.getHostCard();
+        // How many modes ("choose two"): Forge scripts compute this with a small expression language; AbilityUtils.calculateAmount evaluates it.
         final int num = AbilityUtils.calculateAmount(source, sa.getParamOrDefault("CharmNum", "1"), sa);
         final int min = sa.hasParam("MinCharmNum") ? AbilityUtils.calculateAmount(source, sa.getParam("MinCharmNum"), sa) : num;
         final boolean canRepeat = sa.hasParam("CanRepeatModes");
@@ -404,10 +463,12 @@ public final class ActionPlayer {
 
     // ---- targets ------------------------------------------------------------------------------------
 
+    /** Chooses the targets of each part of the spell that targets, from the scenario's lists. */
     static void chooseTargets(final RunContext ctx, final Play a, final SpellAbility sa, final Player player,
                                       final String what) {
         final String path = a.path() + ".targets";
         final List<SpellAbility> targeting = new ArrayList<>();
+        // A spell can have several targeting parts: the main ability and its sub-abilities (e.g. "deals 2 damage to X. Destroy Y.").
         for (SpellAbility s = sa; s != null; s = s.getSubAbility()) {
             if (s.usesTargeting()) {
                 targeting.add(s);
@@ -447,11 +508,14 @@ public final class ActionPlayer {
         }
         for (int i = 0; i < targeting.size(); i++) {
             final SpellAbility t = targeting.get(i);
+            // Forget any target Forge chose earlier; ours come from the scenario.
             t.resetTargets();
             final List<String> group = given.get(i);
             for (int j = 0; j < group.size(); j++) {
                 final String p = path + (given.size() > 1 ? "[" + i + "][" + j + "]" : "[" + j + "]");
+                // RefResolver turns the scenario text ("B", "@bolt", "?creature") into a Forge object.
                 final GameObject obj = RefResolver.target(ctx, group.get(j), t, player, p, what);
+                // canTarget applies the card's targeting restrictions (type, colour, hexproof, ...).
                 if (!t.canTarget(obj)) {
                     throw ScenarioException.invalid(p, what + " cannot target " + ctx.describe(obj) + " (" + targetPrompt(t) + ")");
                 }
@@ -464,12 +528,14 @@ public final class ActionPlayer {
             if (t.isDividedAsYouChoose() && group.size() > 1) {
                 throw ScenarioException.unsupported(path, what + ": dividing among several targets is not supported yet");
             }
+            // "Divided as you choose" (Forked Bolt): with one target it all goes to it.
             if (t.isDividedAsYouChoose() && group.size() == 1) {
                 t.addDividedAllocation(t.getTargets().get(0), t.getTotalDividedValue());
             }
         }
     }
 
+    /** What kind of target the ability wants, from its text ("Select target creature" becomes "target creature"). */
     public static String targetPrompt(final SpellAbility t) {
         final String d = t.getTargetRestrictions() == null ? null : t.getTargetRestrictions().getVTSelection();
         return d == null || d.isBlank() ? "a target" : d.replaceFirst("^Select ", "").toLowerCase();

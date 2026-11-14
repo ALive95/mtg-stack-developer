@@ -1,3 +1,12 @@
+/*
+ * CardCatalogTest.java: tests of CardCatalog against the real card database.
+ *
+ * What it covers: the card search (ordering, face names, accents, typos), the printed data and
+ * stack options of a handful of cards chosen for their difficulty (modal, split, adventure, X,
+ * kicker, flashback, counterspells that target the stack), and the optional "boards" setting of
+ * results. It runs under TestNG (see resolver-core/build.gradle.kts) and needs Forge's res folder
+ * (set by Gradle as the forge.res system property).
+ */
 package stackresolver.core;
 
 import static org.testng.Assert.assertEquals;
@@ -21,11 +30,13 @@ import stackresolver.core.CardCatalog.TargetSpec;
 /** The card search and card descriptions the app's search bar and "add to stack" sheets use. */
 public class CardCatalogTest {
 
+    // TestNG runs this once before the tests of the class: Forge's card database must be loaded first.
     @BeforeClass
     public void loadForge() {
         ForgeBootstrap.initializeFromSystemProperty(true);
     }
 
+    // Tiers of the search: exact, prefix, word inside the name, then typo suggestions.
     @Test
     public void searchPutsExactAndPrefixMatchesFirst() {
         final List<String> bolt = CardCatalog.search("lightning bolt", 10);
@@ -44,6 +55,7 @@ public class CardCatalogTest {
         assertTrue(CardCatalog.search("  ", 10).isEmpty());
     }
 
+    // A simple instant: one option, one target that can be a player or a creature.
     @Test
     public void lightningBolt() {
         final CardInfo c = CardCatalog.info("lightning bolt");
@@ -66,6 +78,7 @@ public class CardCatalogTest {
         assertEquals(t.max(), 1);
     }
 
+    // Mana abilities are listed but cannot be added; a trigger is addable unless it needs to know what triggered it.
     @Test
     public void creatureWithActivatedManaAndTriggeredAbilities() {
         final CardInfo fanatic = CardCatalog.info("Mogg Fanatic");
@@ -92,6 +105,7 @@ public class CardCatalogTest {
         assertFalse(bonecrusher.addable());
     }
 
+    // Faces, modes, X, kicker, flashback and targets on the stack.
     @Test
     public void facesModesXKickerAndStackTargets() {
         final CardInfo giant = CardCatalog.info("Bonecrusher Giant");
@@ -130,6 +144,7 @@ public class CardCatalogTest {
         assertNull(CardCatalog.info("Lightning Boltt"));
     }
 
+    // With options.boards the result carries the board before resolving and after every step (what the app's step-through view reads).
     @Test
     public void boardsAfterEachStep() {
         final String json = """

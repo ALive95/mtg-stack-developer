@@ -1,3 +1,12 @@
+/*
+ * Main.java: the command line program (resolver-cli).
+ *
+ * Who uses it: Lorenzo and Claude at a terminal (./gradlew :resolver-cli:run --args="..."), and
+ * scripts. It contains no logic of its own: it reads arguments, starts Forge's data
+ * (ForgeBootstrap), and calls Resolver (resolve), Abilities (abilities), CardCatalog (search,
+ * card), Golden (golden) or PocScenarios (poc); TextReport formats results for people.
+ * The app does not use this class (it calls the same resolver-core methods directly).
+ */
 package stackresolver.cli;
 
 import java.io.File;
@@ -41,17 +50,27 @@ public final class Main {
     private Main() {
     }
 
-    /** Forge prints progress on stdout; results go to the real stdout, Forge's chatter to stderr. */
+    /**
+     * Forge prints progress on stdout; results go to the real stdout, Forge's chatter to stderr.
+     * This stream writes to the process's real standard output (file descriptor 1) in UTF-8, so card names
+     * with accents print correctly whatever the console's default encoding is.
+     */
     private static final java.io.PrintStream OUT =
             new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true, StandardCharsets.UTF_8);
 
+    /**
+     * Parses the arguments, starts Forge's data unless the command does not need it, and runs the command.
+     * Calls {@code System.exit} with the exit code when the command has a verdict.
+     */
     public static void main(final String[] argv) throws IOException {
+        // From here on anything printed with System.out goes to stderr, so Forge's own console output cannot mix into our results.
         System.setOut(System.err);
         boolean lazy = true;
         boolean text = false;
         boolean approve = false;
         String res = System.getProperty("forge.res");
         final List<String> args = new ArrayList<>();
+        // Options may appear anywhere; everything else is a command word or its argument.
         for (int i = 0; i < argv.length; i++) {
             switch (argv[i]) {
                 case "--eager" -> lazy = false;
@@ -82,6 +101,7 @@ public final class Main {
             System.err.println("pass --res <path to forge/forge-gui/res> or -Dforge.res=...");
             System.exit(2);
         }
+        // ForgeBootstrap loads the card database (Forge's static data); "lazy" parses a card script only when it is first used.
         final long t0 = System.nanoTime();
         ForgeBootstrap.initialize(new File(res), lazy);
         final long loadMs = (System.nanoTime() - t0) / 1_000_000;
@@ -156,6 +176,7 @@ public final class Main {
         System.exit(2);
     }
 
+    /** The scenario JSON from a file, or from standard input when the name is "-". */
     private static String read(final String file) throws IOException {
         if (file.equals("-")) {
             final InputStream in = System.in;
@@ -164,6 +185,7 @@ public final class Main {
         return Files.readString(new File(file).toPath(), StandardCharsets.UTF_8);
     }
 
+    /** The "poc" command: the Phase 1 scenarios with timings, a rough measure of speed (first run includes class loading). */
     private static void poc(final long loadMs, final boolean lazy) {
         System.out.printf("Forge data loaded (%s) in %d ms%n", lazy ? "lazy" : "eager", loadMs);
         ForgeBootstrap.TIMINGS.forEach(s -> System.out.println("  " + s));

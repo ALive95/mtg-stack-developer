@@ -1,3 +1,9 @@
+/*
+ * ScenarioParserTest.java: tests of ScenarioParser (structure, references and error messages).
+ *
+ * It needs no Forge data: the parser never looks at card names. It checks that mistakes are
+ * reported all at once, each with its JSON path and a helpful message.
+ */
 package stackresolver.core;
 
 import static org.testng.Assert.assertEquals;
@@ -16,6 +22,7 @@ import stackresolver.core.scenario.Status;
 /** Structure and reference checks: no Forge data needed. */
 public class ScenarioParserTest {
 
+    /** Parses a scenario that must be wrong and returns its problems. */
     private static List<ScenarioException.Problem> problems(final String json) {
         try {
             ScenarioParser.parse(json);
@@ -27,6 +34,7 @@ public class ScenarioParserTest {
         return null;
     }
 
+    /** Whether a problem with this exact path and a message containing the text was reported. */
     private static boolean has(final List<ScenarioException.Problem> ps, final String path, final String text) {
         return ps.stream().anyMatch(p -> p.path().equals(path) && p.message().contains(text));
     }
@@ -45,6 +53,7 @@ public class ScenarioParserTest {
         assertEquals(((Scenario.Play) s.actions().get(2)).targets(), List.of(List.of("@bolt")));
     }
 
+    // Several mistakes in one file: all of them must be reported, not only the first.
     @Test
     public void reportsAllProblemsWithPaths() {
         final List<ScenarioException.Problem> ps = problems("""

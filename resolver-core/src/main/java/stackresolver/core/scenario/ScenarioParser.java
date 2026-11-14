@@ -1,3 +1,18 @@
+/*
+ * ScenarioParser.java: turns the scenario JSON text into a Scenario object, or a list of problems.
+ *
+ * Who uses it: Resolver.run (first step of every run), the CLI's "validate" command, and the app
+ * (through Resolver). It never touches Forge and never looks at card names: it only checks the
+ * shape of the file (known field names, right types, exactly one of "put"/"cast"/"activate", ...)
+ * and that ids and references are consistent. Card names are checked later, in ScenarioLoader.
+ *
+ * Design: instead of stopping at the first mistake, every check calls problem(...) and goes on,
+ * so the user sees all mistakes at once, each with its JSON path (such as "actions[1].targets").
+ * The parser object is created per parse call and holds the list of problems found so far.
+ *
+ * The field names are documented in docs/scenario-format.md; the JSON library is Gson
+ * (JsonObject, JsonArray, JsonPrimitive are its tree types).
+ */
 package stackresolver.core.scenario;
 
 import java.util.ArrayList;
@@ -29,11 +44,18 @@ import stackresolver.core.util.Names;
  */
 public final class ScenarioParser {
 
+    /** Problems found so far; if non-empty at the end of parse(), they are thrown together. */
     private final List<ScenarioException.Problem> problems = new ArrayList<>();
 
+    /** Only used through the static parse methods. */
     private ScenarioParser() {
     }
 
+    /**
+     * Parses and checks scenario JSON text.
+     *
+     * @throws ScenarioException with status invalid_scenario if the text is not JSON or the scenario has problems
+     */
     public static Scenario parse(final String json) {
         final JsonElement root;
         try {
@@ -44,6 +66,7 @@ public final class ScenarioParser {
         return parse(root);
     }
 
+    /** Same as {@link #parse(String)} for JSON that is already parsed (the app builds scenarios as a tree). */
     public static Scenario parse(final JsonElement root) {
         final ScenarioParser p = new ScenarioParser();
         final Scenario s = p.scenario(root);
@@ -53,6 +76,7 @@ public final class ScenarioParser {
         return s;
     }
 
+    /** The innermost cause of an exception: Gson wraps the useful message several levels down. */
     private static String rootCause(final Throwable e) {
         Throwable t = e;
         while (t.getCause() != null) {
@@ -63,18 +87,22 @@ public final class ScenarioParser {
 
     // ---- small typed accessors that record problems instead of throwing -------------------------
 
+    /** Records a problem at a JSON path; parsing goes on. */
     private void problem(final String path, final String message) {
         problems.add(new ScenarioException.Problem(path, message));
     }
 
+    /** Path of a field: "actions[1]" + "targets" gives "actions[1].targets". */
     private static String at(final String path, final String key) {
         return path.isEmpty() ? key : path + "." + key;
     }
 
+    /** Path of a list element: "players" + 0 gives "players[0]". */
     private static String at(final String path, final int i) {
         return path + "[" + i + "]";
     }
 
+    /** The element as an object, or null (with a problem recorded) if it is something else. */
     private JsonObject object(final JsonElement e, final String path) {
         if (e == null || !e.isJsonObject()) {
             problem(path, "expected an object");
@@ -83,6 +111,7 @@ public final class ScenarioParser {
         return e.getAsJsonObject();
     }
 
+    /** Records a problem for every key of the object that is not in the allowed set: catches typos such as "tagets". */
     private void onlyKeys(final JsonObject o, final String path, final Set<String> allowed) {
         for (final String k : o.keySet()) {
             if (!allowed.contains(k)) {
@@ -91,6 +120,7 @@ public final class ScenarioParser {
         }
     }
 
+    /** A string field (numbers are accepted and read as text); null if absent, with a problem if it is required. */
     private String str(final JsonObject o, final String key, final String path, final boolean required) {
         final JsonElement e = o.get(key);
         if (e == null || e.isJsonNull()) {
@@ -106,6 +136,7 @@ public final class ScenarioParser {
         return null;
     }
 
+    /** A whole-number field at least {@code min}; null if absent, or if invalid (with a problem recorded). */
     private Integer integer(final JsonObject o, final String key, final String path, final int min) {
         final JsonElement e = o.get(key);
         if (e == null || e.isJsonNull()) {
@@ -121,6 +152,7 @@ public final class ScenarioParser {
         return null;
     }
 
+    /** A true/false field with a default for the absent case. */
     private boolean bool(final JsonObject o, final String key, final String path, final boolean dflt) {
         final JsonElement e = o.get(key);
         if (e == null || e.isJsonNull()) {
@@ -133,6 +165,7 @@ public final class ScenarioParser {
         return dflt;
     }
 
+    /** A list field; null if absent (or not a list, with a problem recorded). */
     private JsonArray array(final JsonObject o, final String key, final String path) {
         final JsonElement e = o.get(key);
         if (e == null || e.isJsonNull()) {
@@ -176,6 +209,7 @@ public final class ScenarioParser {
     private static final Set<String> TOP_KEYS = Set.of("format", "name", "description", "rngSeed", "turn", "players",
             "prelude", "actions", "options", "expect", "forgeCommit", "choices");
 
+    /** Parses the whole top-level object, field by field; returns null only if the root is not an object. */
     private Scenario scenario(final JsonElement rootEl) {
         final JsonObject root = object(rootEl, "");
         if (root == null) {
@@ -235,12 +269,14 @@ public final class ScenarioParser {
             }
         }
 
+        // "prelude" and "actions" share the same action syntax.
         final List<Action> prelude = actions(array(root, "prelude", ""), "prelude");
         final List<Action> actions = actions(array(root, "actions", ""), "actions");
         if (!root.has("actions")) {
             problem("actions", "required");
         }
 
+        // Defaults: not strict, check timing, ask questions, no boards.
         Options options = new Options(false, true, true, false);
         final JsonElement optEl = root.get("options");
         if (optEl != null) {
@@ -287,17 +323,21 @@ public final class ScenarioParser {
         }
 
         final Scenario s = new Scenario(format, name, seed, active, phase, players, prelude, actions, options, choices, expect);
+        // Second pass: ids unique, "@id" references point to an earlier action, players exist.
         crossCheck(s);
         return s;
     }
 
+    /** Phase names Forge's PhaseType knows (the scenario uses the same words). */
     private static final List<String> PHASES = List.of("UNTAP", "UPKEEP", "DRAW", "MAIN1", "COMBAT_BEGIN",
             "COMBAT_DECLARE_ATTACKERS", "COMBAT_DECLARE_BLOCKERS", "COMBAT_FIRST_STRIKE_DAMAGE", "COMBAT_DAMAGE",
             "COMBAT_END", "MAIN2", "END_OF_TURN", "CLEANUP");
+    /** Friendlier spellings ("main", "end step") that map to a real phase. */
     private static final Map<String, String> PHASE_ALIASES = Map.of("MAIN", "MAIN1", "PRECOMBAT_MAIN", "MAIN1",
             "POSTCOMBAT_MAIN", "MAIN2", "END", "END_OF_TURN", "END_STEP", "END_OF_TURN", "COMBAT", "COMBAT_BEGIN",
             "ATTACKERS", "COMBAT_DECLARE_ATTACKERS", "BLOCKERS", "COMBAT_DECLARE_BLOCKERS", "DAMAGE", "COMBAT_DAMAGE");
 
+    /** Normalizes a phase name ("end step" becomes END_STEP then END_OF_TURN) and rejects unknown ones with a hint. */
     private String phaseName(final String s, final String path) {
         final String u = s.trim().toUpperCase(Locale.ROOT).replace(' ', '_').replace('-', '_');
         if (PHASES.contains(u)) {
@@ -312,6 +352,7 @@ public final class ScenarioParser {
 
     private static final Set<String> PLAYER_KEYS = Set.of("id", "life", "battlefield", "hand", "graveyard", "exile", "library");
 
+    /** One entry of {@code players}: id, life and one list per zone present in the JSON. */
     private PlayerSpec player(final JsonElement e, final String path) {
         final JsonObject o = object(e, path);
         if (o == null) {
@@ -341,6 +382,10 @@ public final class ScenarioParser {
     private static final Set<String> CARD_KEYS = Set.of("id", "card", "token", "unknown", "count", "tapped", "counters",
             "damage", "summoningSick", "attachedTo", "faceDown", "transformed", "controller");
 
+    /**
+     * One card entry of a zone. A plain string is a shorthand for {@code {"card": name}}; an object
+     * can have counters, tapped, etc. but only one of card, token or unknown.
+     */
     private CardSpec card(final JsonElement e, final String path, final String zone) {
         if (e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isString()) {
             // shorthand: just the card name
@@ -359,10 +404,12 @@ public final class ScenarioParser {
         if (kinds != 1) {
             problem(path, "give exactly one of \"card\", \"token\" or \"unknown\"");
         }
+        // Hidden cards make sense only where a player does not see the cards: library and hand.
         if (unknown != null && !(zone.equals("library") || zone.equals("hand"))) {
             problem(at(path, "unknown"), "unknown cards can only be in a library or a hand");
         }
         final Integer count = integer(o, "count", path, 1);
+        // An id names exactly one card, so "count" would create several cards with the same id.
         if (count != null && id != null && count > 1) {
             problem(at(path, "count"), "an entry with an id stands for one card; drop \"count\" or \"id\"");
         }
@@ -381,6 +428,7 @@ public final class ScenarioParser {
         }
         final Integer damage = integer(o, "damage", path, 0);
         final boolean onBattlefield = zone.equals("battlefield");
+        // These fields describe a permanent; in a hand or library they would be silently ignored, so reject them.
         for (final String k : List.of("tapped", "counters", "damage", "summoningSick", "attachedTo", "faceDown", "transformed", "controller")) {
             if (o.has(k) && !onBattlefield) {
                 problem(at(path, k), "only for cards on the battlefield");
@@ -393,6 +441,7 @@ public final class ScenarioParser {
                 str(o, "controller", path, false), path);
     }
 
+    /** A list of actions ({@code prelude} or {@code actions}). */
     private List<Action> actions(final JsonArray a, final String path) {
         final List<Action> out = new ArrayList<>();
         if (a == null) {
@@ -411,6 +460,10 @@ public final class ScenarioParser {
             "ability", "trigger", "targets", "modes", "x", "kicker", "costs", "note");
     private static final Set<String> COST_KINDS = Set.of("sacrifice", "discard", "exile", "tap", "return");
 
+    /**
+     * One action: a "resolve" step, or a Play with exactly one verb (put, cast, activate). Returns null
+     * if the structure is too broken to build anything.
+     */
     private Action action(final JsonElement e, final String path) {
         final JsonObject o = object(e, path);
         if (o == null) {
@@ -431,6 +484,7 @@ public final class ScenarioParser {
             problem(path, "give exactly one of \"put\", \"cast\", \"activate\" or \"resolve\"");
             return null;
         }
+        // The verb's own key ("put", "cast" or "activate") holds the source: a card name or an instance id.
         final Scenario.Verb verb = o.has("put") ? Scenario.Verb.PUT : o.has("cast") ? Scenario.Verb.CAST : Scenario.Verb.ACTIVATE;
         final String verbKey = verb.name().toLowerCase(Locale.ROOT);
         final String source = str(o, verbKey, path, true);
@@ -533,6 +587,7 @@ public final class ScenarioParser {
 
     // ---- layer 2: ids unique, references point somewhere ------------------------------------------
 
+    /** Cross-checks that need the whole scenario: duplicate ids, unknown players, "@id" pointing at a later action. */
     private void crossCheck(final Scenario s) {
         final Set<String> playerIds = new HashSet<>();
         for (final PlayerSpec p : s.players()) {
@@ -563,6 +618,7 @@ public final class ScenarioParser {
                 }
             }
         }
+        // "@id" references can only point backwards: the action must already have been seen in this loop.
         final Set<String> actionIds = new HashSet<>();
         final List<Action> all = new ArrayList<>(s.prelude());
         all.addAll(s.actions());

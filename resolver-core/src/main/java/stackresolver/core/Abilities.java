@@ -1,3 +1,11 @@
+/*
+ * Abilities.java: "what can this card do?" in scenario terms, as JSON.
+ *
+ * Who uses it: resolver-cli's "abilities" command (Main). CardCatalog does the same job for the
+ * app with typed objects instead of JSON, and reuses ActionPlayer.candidates, the method that
+ * lists a card's spells and abilities. The method works by building a tiny real game with the
+ * card in A's hand and on A's battlefield, and then asking Forge what it offers.
+ */
 package stackresolver.core;
 
 import java.util.ArrayList;
@@ -31,6 +39,13 @@ public final class Abilities {
     private Abilities() {
     }
 
+    /**
+     * Describes a card: {@code name}, {@code cast} (ways to cast it from a hand), {@code activate}
+     * (activated abilities, numbered as the scenario's {@code ability} field expects), {@code triggers}.
+     *
+     * @param cardName any spelling the lookup accepts
+     * @return an object with an {@code error} field if the card does not exist
+     */
     public static JsonObject describe(final String cardName) {
         final var paper = CardLookup.find(cardName);
         final JsonObject out = new JsonObject();
@@ -39,14 +54,17 @@ public final class Abilities {
             return out;
         }
         final String name = paper.getName();
+        // A throw-away scenario: player A with one copy of the card in hand and one on the battlefield (so both casting and activating can be inspected), player B with nothing.
         final String json = "{\"format\":\"stack-scenario/1\",\"players\":[{\"id\":\"A\",\"hand\":[{\"id\":\"inhand\",\"card\":"
                 + Resolver.GSON.toJson(name) + "}],\"battlefield\":[{\"id\":\"inplay\",\"card\":" + Resolver.GSON.toJson(name)
                 + "}]},{\"id\":\"B\"}],\"actions\":[]}";
         final RunContext ctx = new RunContext(ScenarioParser.parse(json));
+        // Builds the Forge game for that scenario (ScenarioLoader), just as a real run would.
         ScenarioLoader.load(ctx);
         final Player a = ctx.players.get("A");
         out.addProperty("name", name);
         final JsonArray cast = new JsonArray();
+        // "cast": spells and alternative costs Forge offers for the copy in hand.
         final Card inHand = ctx.card("inhand");
         for (final SpellAbility sa : ActionPlayer.candidates(inHand, a, false)) {
             cast.add(describe(inHand, sa, true));
@@ -66,9 +84,11 @@ public final class Abilities {
         // triggered abilities, for {"put": ..., "trigger": n}
         final JsonArray trig = new JsonArray();
         int t = 1;
+        // Card.getTriggers lists the triggered abilities written in the card's script (T: lines).
         for (final forge.game.trigger.Trigger tr : inHand.getTriggers()) {
             final JsonObject o = new JsonObject();
             o.addProperty("trigger", t++);
+            // The trigger's printed text ("Whenever ..."), if the script has one.
             final String d = tr.getParam("TriggerDescription");
             o.addProperty("text", clean(d == null ? tr.toString() : d, inHand));
             trig.add(o);
@@ -77,12 +97,15 @@ public final class Abilities {
         return out;
     }
 
+    /** The ability text with the card's name filled in for the "CARDNAME" placeholder Forge scripts use. */
     static String clean(final String text, final Card host) {
         return text == null ? null : text.replace("CARDNAME", host.getName()).replace("\r", "").trim();
     }
 
+    /** One spell or ability as JSON: text, cost, X, optional costs, modes, targets. */
     private static JsonObject describe(final Card host, final SpellAbility sa, final boolean spell) {
         final JsonObject o = new JsonObject();
+        // Which face of the card this spell belongs to (front, back, adventure half, split half).
         final CardStateName st = sa.getCardStateName() == null ? CardStateName.Original : sa.getCardStateName();
         if (spell) {
             o.addProperty("face", host.hasState(st) ? host.getState(st).getName() : host.getName());
@@ -91,11 +114,14 @@ public final class Abilities {
             }
         }
         o.addProperty("text", clean(sa.getDescription(), host));
+        // The cost as Forge prints it ("{1}{R}", "{T}, Sacrifice ~").
         o.addProperty("cost", sa.getPayCosts().toSimpleString());
+        // CostPartMana is the mana part of a cost; X in it means the scenario must give "x".
         final CostPartMana mana = sa.getPayCosts().getCostMana();
         if (mana != null && mana.getAmountOfX() > 0) {
             o.addProperty("x", "required");
         }
+        // Every cost part that is not mana ("sacrifice a creature", "pay 2 life"): these are the ones a scenario can name in "costs".
         final List<String> extra = new ArrayList<>();
         for (final CostPart p : sa.getPayCosts().getCostParts()) {
             if (!(p instanceof CostPartMana)) {
@@ -107,6 +133,7 @@ public final class Abilities {
         }
         if (spell) {
             final List<String> optional = new ArrayList<>();
+            // Optional additional costs: kicker, buyback, entwine, ... (GameActionUtil is Forge's helper for them).
             for (final OptionalCostValue v : GameActionUtil.getOptionalCostValues(sa)) {
                 optional.add(v.getType().name() + ": " + v.getCost().toSimpleString());
             }
@@ -114,6 +141,7 @@ public final class Abilities {
                 o.add("optionalCosts", Resolver.GSON.toJsonTree(optional));
             }
         }
+        // A Charm is a modal spell ("choose one"): its modes are kept as "Choices" sub-abilities.
         if (sa.getApi() == ApiType.Charm) {
             final JsonArray modes = new JsonArray();
             int i = 1;
@@ -123,6 +151,7 @@ public final class Abilities {
             o.add("modes", modes);
             o.addProperty("choose", sa.getParamOrDefault("CharmNum", "1"));
         }
+        // Each part of the spell that targets, with Forge's wording of what it can target ("any target").
         final JsonArray targets = new JsonArray();
         for (SpellAbility s = sa; s != null; s = s.getSubAbility()) {
             if (s.usesTargeting() && s.getTargetRestrictions() != null) {

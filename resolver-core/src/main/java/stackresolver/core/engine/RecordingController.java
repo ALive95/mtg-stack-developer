@@ -1,3 +1,24 @@
+/*
+ * RecordingController.java: the "brain" of each player during a run; the place where the app takes over Forge's decisions.
+ *
+ * Who uses it: ScenarioLobbyPlayer creates one per player when Forge builds the game. Forge
+ * calls its methods whenever the rules ask a player to decide something (which cards to sacrifice,
+ * "do you want to?", in what order to put triggers on the stack, ...).
+ *
+ * Forge's abstract class PlayerController has about 113 decision methods, one per kind of choice.
+ * PlayerControllerAi (in forge-ai) implements all of them with the computer player's logic. We
+ * subclass it and override only the decisions that can matter to a person. Each override has the
+ * same shape:
+ *   1. call super.xxx(...) to get what the AI would choose (the "default");
+ *   2. if decision recording is off (setup, prelude) or the choice is forced (one option, or all
+ *      options identical), return the AI's answer;
+ *   3. otherwise ask DecisionLog.decide(...), which returns the scenario's next answer, or throws
+ *      a question (ask mode), or returns the AI's default (auto mode, listed in the result).
+ * Everything not overridden stays the AI's choice (for example how mana is paid).
+ *
+ * Several methods copy their list argument first ("xxx0"): the AI's code may remove items from
+ * the list it is given, and we need the original list to show the options.
+ */
 package stackresolver.core.engine;
 
 import java.util.ArrayList;
@@ -34,8 +55,15 @@ import forge.util.collect.FCollectionView;
  */
 public class RecordingController extends PlayerControllerAi {
 
+    /** Shared by all players of the run. */
     private final DecisionLog log;
 
+    /**
+     * @param game the Forge game
+     * @param p    the player this controller decides for
+     * @param lp   the lobby player (identity) it belongs to
+     * @param log  where decisions are recorded or asked
+     */
     public RecordingController(final Game game, final Player p, final LobbyPlayer lp, final DecisionLog log) {
         super(game, p, lp);
         this.log = log;
@@ -43,15 +71,20 @@ public class RecordingController extends PlayerControllerAi {
 
     // ---- helpers ----------------------------------------------------------------------------------
 
+    /** Name of the card behind a decision, for the question ("Young Pyromancer [pyro]"), or null. */
     private String source(final SpellAbility sa) {
         return sa == null || sa.getHostCard() == null ? null : log.describe(sa.getHostCard());
     }
 
+    /** The text Forge gave for the question, or a fallback when it gave none. */
     private static String prompt(final String p, final String fallback) {
         return p == null || p.isBlank() ? fallback : p;
     }
 
-    /** Choose {@code min..max} of {@code options}; the AI's choice is {@code dflt}. */
+    /**
+     * Choose {@code min..max} of {@code options}; the AI's choice is {@code dflt}. Options are
+     * identified by DecisionLog.valueOf (a card's scenario id), so answers can name cards.
+     */
     private <T> List<T> pick(final String kind, final SpellAbility sa, final String prompt, final List<T> options,
                              final int min, final int max, final List<T> dflt) {
         final List<DecisionLog.Option> opts = new ArrayList<>();
@@ -105,6 +138,7 @@ public class RecordingController extends PlayerControllerAi {
         return items.get(Integer.parseInt(chosen) - 1);
     }
 
+    /** A yes/no decision; {@code dflt} is the AI's answer. */
     private boolean yesNo(final String kind, final SpellAbility sa, final String prompt, final boolean dflt) {
         final List<String> chosen = log.decide(player.getName(), kind, source(sa), prompt,
                 List.of(new DecisionLog.Option("yes", "yes"), new DecisionLog.Option("no", "no")), 1, 1, false,
@@ -112,6 +146,7 @@ public class RecordingController extends PlayerControllerAi {
         return chosen.get(0).equals("yes");
     }
 
+    /** An Iterable (Forge's collection types) as a plain list; null gives an empty list. */
     private static <T> List<T> list(final Iterable<T> it) {
         final List<T> l = new ArrayList<>();
         if (it != null) {
@@ -122,6 +157,7 @@ public class RecordingController extends PlayerControllerAi {
 
     // ---- choosing objects ---------------------------------------------------------------------------
 
+    // choose permanents to sacrifice ("sacrifice a creature", Fling-like effects, edicts). The decision is skipped when everything must be sacrificed anyway.
     @Override
     public CardCollectionView choosePermanentsToSacrifice(final SpellAbility sa, final int min, final int max,
                                                           final CardCollectionView validTargets, final String message) {
@@ -133,6 +169,7 @@ public class RecordingController extends PlayerControllerAi {
         return new CardCollection(pick("choose permanents to sacrifice", sa, prompt(message, "Sacrifice"), list(validTargets0), min, max, list(r)));
     }
 
+    // Choose permanents to destroy when the effect picks them on resolution (not as targets).
     @Override
     public CardCollectionView choosePermanentsToDestroy(final SpellAbility sa, final int min, final int max,
                                                         final CardCollectionView validTargets, final String message) {
@@ -144,6 +181,7 @@ public class RecordingController extends PlayerControllerAi {
         return new CardCollection(pick("choose permanents to destroy", sa, prompt(message, "Destroy"), list(validTargets0), min, max, list(r)));
     }
 
+    // Generic "choose cards" step of an effect (look at the top N, pick one, ...). Optional choices may pick none.
     @Override
     public CardCollectionView chooseCardsForEffect(final CardCollectionView sourceList, final SpellAbility sa, final String title,
                                                    final int min, final int max, final boolean isOptional, final Map<String, Object> params) {
@@ -155,6 +193,7 @@ public class RecordingController extends PlayerControllerAi {
         return new CardCollection(pick("choose cards", sa, prompt(title, "Choose cards"), list(sourceList0), isOptional ? 0 : min, max, list(r)));
     }
 
+    // Choose one object (a card, a player, a spell) for an effect, such as "choose a creature an opponent controls".
     @Override
     public <T extends GameEntity> T chooseSingleEntityForEffect(final FCollectionView<T> optionList, final DelayedReveal delayedReveal,
                                                                 final SpellAbility sa, final String title, final boolean isOptional,
@@ -169,6 +208,7 @@ public class RecordingController extends PlayerControllerAi {
         return chosen.isEmpty() ? null : chosen.get(0);
     }
 
+    // Same for several objects at once.
     @Override
     public <T extends GameEntity> List<T> chooseEntitiesForEffect(final FCollectionView<T> optionList, final int min, final int max,
                                                                   final DelayedReveal delayedReveal, final SpellAbility sa, final String title,
@@ -181,6 +221,7 @@ public class RecordingController extends PlayerControllerAi {
         return pick("choose several", sa, prompt(title, "Choose"), list(optionList0), min, max, r == null ? List.of() : r);
     }
 
+    // Choose one spell or ability among several, when an effect picks among spells or abilities on resolution.
     @Override
     public SpellAbility chooseSingleSpellForEffect(final List<SpellAbility> spells, final SpellAbility sa, final String title,
                                                    final Map<String, Object> params) {
@@ -193,6 +234,7 @@ public class RecordingController extends PlayerControllerAi {
                 x -> log.describe(x) + ": " + log.clean(x.getDescription()));
     }
 
+    // Discard choices ("discard a card"): not asked when the cards are all the same.
     @Override
     public CardCollection chooseCardsToDiscardFrom(final Player p, final SpellAbility sa, final CardCollection validCards,
                                                    final int min, final int max, final CardCollectionView visibleToChooser) {
@@ -217,6 +259,7 @@ public class RecordingController extends PlayerControllerAi {
         return true;
     }
 
+    // "Search your library/graveyard for a card and put it in a zone"; not asked when there is a single candidate or all are identical.
     @Override
     public Card chooseSingleCardForZoneChange(final ZoneType destination, final List<ZoneType> origin, final SpellAbility sa,
                                               final CardCollection fetchList, final DelayedReveal delayedReveal,
@@ -233,6 +276,7 @@ public class RecordingController extends PlayerControllerAi {
 
     // ---- yes / no -------------------------------------------------------------------------------------
 
+    // "You may ..." and other confirmations of an effect.
     @Override
     public boolean confirmAction(final SpellAbility sa, final PlayerActionConfirmMode mode, final String message,
                                  final List<String> options, final Card cardToShow, final Map<String, Object> params) {
@@ -240,12 +284,14 @@ public class RecordingController extends PlayerControllerAi {
         return log.isEnabled() ? yesNo("yes or no", sa, prompt(message, "Do it?"), r) : r;
     }
 
+    // An optional triggered ability ("you may draw a card") when it resolves.
     @Override
     public boolean confirmTrigger(final WrappedAbility wrapper) {
         final boolean r = super.confirmTrigger(wrapper);
         return log.isEnabled() ? yesNo("optional trigger", wrapper, log.clean(wrapper.getStackDescription()), r) : r;
     }
 
+    // An optional replacement effect ("if X would happen, you may instead ...").
     @Override
     public boolean confirmReplacementEffect(final ReplacementEffect replacementEffect, final SpellAbility effectSA,
                                            final GameEntity affected, final String question) {
@@ -253,6 +299,7 @@ public class RecordingController extends PlayerControllerAi {
         return log.isEnabled() ? yesNo("optional replacement effect", effectSA, prompt(question, replacementEffect.getDescription()), r) : r;
     }
 
+    // "Unless its controller pays" (Mana Leak, Rhystic Study).
     @Override
     public boolean payCostToPreventEffect(final Cost cost, final SpellAbility sa, final boolean alreadyPaid,
                                           final FCollectionView<Player> allPayers) {
@@ -268,6 +315,7 @@ public class RecordingController extends PlayerControllerAi {
         return yesNo("pay " + cost.toSimpleString() + "?", sa, "Pay " + cost.toSimpleString() + "? (otherwise: " + sa.getDescription() + ")", false);
     }
 
+    // Whether to put a card on top of the library or the bottom (scry-like): hidden unknown cards are not asked.
     @Override
     public boolean willPutCardOnTop(final Card c) {
         final boolean r = super.willPutCardOnTop(c);
@@ -275,6 +323,7 @@ public class RecordingController extends PlayerControllerAi {
                 ? yesNo("top of library?", null, "Put " + log.describe(c) + " on top of the library? (no: on the bottom)", r) : r;
     }
 
+    // Two-way choices of various kinds (heads or tails, tap or untap, odds or evens, ...).
     @Override
     public boolean chooseBinary(final SpellAbility sa, final String question, final BinaryChoiceType kindOfChoice, final Boolean defaultVal) {
         final boolean r = super.chooseBinary(sa, question, kindOfChoice, defaultVal);
@@ -288,6 +337,7 @@ public class RecordingController extends PlayerControllerAi {
         return chosen.get(0).equals(names[0]);
     }
 
+    /** The names of the two answers for a kind of binary choice (BinaryChoiceType is a Forge enum). */
     private static String[] binaryNames(final BinaryChoiceType t) {
         if (t == null) {
             return new String[] {"yes", "no"};
@@ -306,6 +356,7 @@ public class RecordingController extends PlayerControllerAi {
 
     // ---- numbers, colours, types, modes, counters ----------------------------------------------------
 
+    // Choose a number between min and max (e.g. "choose a number"); the list is capped at 200 options so the question stays usable.
     @Override
     public int chooseNumber(final SpellAbility sa, final String title, final int min, final int max) {
         final int r = super.chooseNumber(sa, title, min, max);
@@ -320,6 +371,7 @@ public class RecordingController extends PlayerControllerAi {
                 opts, 1, 1, false, List.of(Integer.toString(r))).get(0));
     }
 
+    // Choose a number from a given list (e.g. X from a list of values).
     @Override
     public int chooseNumber(final SpellAbility sa, final String title, final List<Integer> options, final Player relatedPlayer) {
         final var options0 = new ArrayList<>(list(options)); // the AI may change the list it is given
@@ -334,6 +386,7 @@ public class RecordingController extends PlayerControllerAi {
 
     private static final byte[] COLORS = {MagicColor.WHITE, MagicColor.BLUE, MagicColor.BLACK, MagicColor.RED, MagicColor.GREEN};
 
+    // Choose a colour ("choose a color", "name a color"), among the allowed ones.
     @Override
     public byte chooseColor(final String message, final SpellAbility sa, final ColorSet colors) {
         final byte r = super.chooseColor(message, sa, colors);
@@ -352,6 +405,7 @@ public class RecordingController extends PlayerControllerAi {
         return MagicColor.fromName(chosen);
     }
 
+    // Choose a creature type, land type, basic land type, card type, ...
     @Override
     public String chooseSomeType(final String kindOfType, final SpellAbility sa, final Collection<String> validTypes, final boolean isOptional) {
         final var validTypes0 = new ArrayList<>(list(validTypes)); // the AI may change the list it is given
@@ -365,6 +419,7 @@ public class RecordingController extends PlayerControllerAi {
         return chosen.isEmpty() ? null : chosen.get(0);
     }
 
+    // Choose modes of a modal triggered ability or spell chosen on resolution (not when the scenario chose them as an action's "modes").
     @Override
     public List<AbilitySub> chooseModeForAbility(final SpellAbility sa, final List<AbilitySub> possible, final int min,
                                                  final int num, final boolean allowRepeat) {
@@ -392,6 +447,7 @@ public class RecordingController extends PlayerControllerAi {
         return out;
     }
 
+    // Choose which kind of counter to put or remove.
     @Override
     public CounterType chooseCounterType(final List<CounterType> options, final SpellAbility sa, final String prompt,
                                          final Map<String, Object> params) {
@@ -431,6 +487,7 @@ public class RecordingController extends PlayerControllerAi {
 
     // ---- ordering -------------------------------------------------------------------------------------
 
+    // Triggers that go on the stack together are ordered by the player who controls them (rule 603.3b). Asked only when the order can matter.
     @Override
     public List<SpellAbility> orderSimultaneousSa(final List<SpellAbility> activePlayerSAs) {
         final var activePlayerSAs0 = new ArrayList<>(list(activePlayerSAs)); // the AI may change the list it is given
@@ -445,6 +502,7 @@ public class RecordingController extends PlayerControllerAi {
                 activePlayerSAs0, r, x -> log.describe(x) + ": " + log.clean(x.getStackDescription()));
     }
 
+    // When several cards go to a library or graveyard at once their order is chosen by their owner; asked only when the cards differ.
     @Override
     public CardCollectionView orderMoveToZoneList(final CardCollectionView cards, final ZoneType destinationZone, final SpellAbility source) {
         final var cards0 = new ArrayList<>(list(cards)); // the AI may change the list it is given
@@ -458,6 +516,7 @@ public class RecordingController extends PlayerControllerAi {
                 "Order the cards0 going to the " + where, list(cards0), list(r), log::describe));
     }
 
+    // Several replacement effects apply to the same event: the affected player picks which goes first (rule 616.1).
     @Override
     public ReplacementEffect chooseSingleReplacementEffect(final List<ReplacementEffect> possibleReplacers) {
         final var possibleReplacers0 = new ArrayList<>(list(possibleReplacers)); // the AI may change the list it is given

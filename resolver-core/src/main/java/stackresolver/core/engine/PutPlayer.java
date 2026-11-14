@@ -1,3 +1,16 @@
+/*
+ * PutPlayer.java: stack mode. Puts a spell or ability directly on the stack, as already cast.
+ *
+ * Who uses it: ActionPlayer.play hands every "put" action to PutPlayer.put (the main way to
+ * build a stack in the app). Compared with board mode (ActionPlayer): nothing is cast "for
+ * real", so nothing is paid and no "whenever you cast" or "becomes the target" trigger fires;
+ * the user adds those triggers to the stack himself, as separate "put" actions.
+ *
+ * How it keeps triggers quiet: Forge's TriggerHandler can be told to ignore every event
+ * (setSuppressAllTriggers); withoutTriggers() switches that on only around the calls that move
+ * a card or add to the stack. A spell whose source is not on the board lives in Forge's "None"
+ * zone (outside the game), so nothing on the board can see it.
+ */
 package stackresolver.core.engine;
 
 import java.util.ArrayList;
@@ -31,23 +44,36 @@ public final class PutPlayer {
     private PutPlayer() {
     }
 
+    /**
+     * Puts the object described by a "put" action on top of the stack, then lets the run settle
+     * (StepRunner.settle) so that triggers caused by the new object end up on the stack too.
+     *
+     * @throws ScenarioException if the card, ability, targets or costs are wrong or missing
+     */
     public static void put(final RunContext ctx, final Play a) {
         final Game game = ctx.game;
         final String path = a.path();
+        // The source card: an id from the scenario, or a new card made from the name, kept outside the game.
         final Card host = source(ctx, a);
+        // Who controls the object: the "player" field, else whoever controls the source card.
         final Player player = a.player() != null ? ctx.players.get(a.player()) : host.getController();
         final SpellAbility toAdd;
         if (a.isTrigger()) {
             toAdd = trigger(ctx, a, host, player);
         } else {
+            // Same choosing logic as board mode (face, alternative cost, activated ability number, ...).
             final SpellAbility base = ActionPlayer.choose(ctx, a, host, player);
             base.setActivatingPlayer(player);
             final String what = ctx.describe(base);
+            // Kicker and X, exactly as in board mode; returns a copy of the spell ability we can change freely.
             final SpellAbility sa = ActionPlayer.kickerAndX(a, base, player, what);
+            // Costs the effect depends on (Fling) must be named by the scenario; they are moved as if paid.
             paidObjects(ctx, a, sa, what);
             if (sa.isSpell()) {
                 host.setSplitStateToPlayAbility(sa);
+                // A spell on the stack is represented by its card moved to the Stack zone; that Card object is the one we return.
                 final Card onStack = withoutTriggers(game, () -> game.getAction().moveToStack(host, sa));
+                // Remember that this card started on the stack, so the result does not claim it came from a hand.
                 sa.setHostCard(onStack);
                 ctx.createdByActions.putIfAbsent(ctx.idOf(onStack), "stack");
             }
@@ -57,23 +83,29 @@ public final class PutPlayer {
         }
 
         final int before = game.getStack().size();
+        // MagicStack.add puts the spell or ability on the stack. Unlike addAndUnfreeze (board mode) it
+        // does not run cast triggers, which is what we want here.
         withoutTriggers(game, () -> {
             game.getStack().add(toAdd);
             return null;
         });
         final SpellAbilityStackInstance top = game.getStack().peek();
+        // Forge refused it, usually because a chosen target is not legal.
         if (game.getStack().size() <= before || top == null) {
             throw ScenarioException.invalid(path, "Forge did not put " + ctx.describe(toAdd) + " on the stack (illegal targets?)");
         }
         if (a.id() != null) {
             ctx.actionStackObjects.put(a.id(), top.getSpellAbility());
         }
+        // settle() has to ignore this instance later: it is the user's, not a trigger it should report as new.
         ctx.userStackObjects.add(top.getSpellAbility());
+        // Look for triggers caused by anything that happened, and put them on the stack (see StepRunner.settle).
         ctx.seenStackInstances.add(top.getId());
         StepRunner.settle(ctx);
     }
 
     /** Runs an engine action with every trigger switched off (what it would trigger already happened). */
+    // try/finally guarantees triggers are switched back on even if the action throws.
     private static <T> T withoutTriggers(final Game game, final java.util.function.Supplier<T> action) {
         game.getTriggerHandler().setSuppressAllTriggers(true);
         try {
@@ -85,6 +117,7 @@ public final class PutPlayer {
 
     // ---- the source ---------------------------------------------------------------------------------
 
+    /** The card the action is about: a scenario id, or a new card made from the name. */
     private static Card source(final RunContext ctx, final Play a) {
         final String src = a.source();
         if (ctx.hasId(src)) {
@@ -125,13 +158,16 @@ public final class PutPlayer {
 
     // ---- triggered abilities --------------------------------------------------------------------------
 
+    /** The text of a trigger as printed on the card ("Whenever you cast..."), with the card's name filled in. */
     private static String triggerText(final Trigger t, final Card host) {
         final String d = t.getParam("TriggerDescription");
         return (d == null ? t.toString() : d).replace("CARDNAME", host.getName());
     }
 
+    /** Builds the triggered ability the action describes (a WrappedAbility ready to go on the stack). */
     private static SpellAbility trigger(final RunContext ctx, final Play a, final Card host, final Player player) {
         final String path = a.path() + ".trigger";
+        // Triggers of the card, as listed in its script (T: lines); they differ from activated abilities.
         final List<Trigger> all = new ArrayList<>(host.getTriggers());
         if (all.isEmpty()) {
             throw ScenarioException.invalid(path, host.getName() + " has no triggered abilities");
@@ -158,27 +194,34 @@ public final class PutPlayer {
             t = found.get(0);
         }
         final String what = "trigger of " + ctx.describe(host);
+        // "Execute" names the SVar (script line) holding the ability the trigger runs when it resolves.
         if (!t.hasParam("Execute")) {
             throw ScenarioException.unsupported(path, what + " has no effect of its own to put on the stack");
         }
+        // AbilityFactory.getAbility builds a SpellAbility from the script line named by Execute, for this card.
         final SpellAbility sa = AbilityFactory.getAbility(host, t.getParam("Execute"));
         sa.setActivatingPlayer(player);
+        // Remember which trigger it came from; some effects look at it.
         sa.setTrigger(t);
         if (t.isIntrinsic()) {
             sa.setIntrinsic(true);
         }
+        // Triggers that need to know the event ("that creature") cannot be rebuilt here, so we say so rather than guess.
         if (usesTriggeringObjects(sa)) {
             throw ScenarioException.unsupported(path, what + " refers to what triggered it (\"that spell\", \"that creature\", ...);"
                     + " this is not supported yet in stack mode: build the board and cast the spell that triggers it");
         }
         ActionPlayer.chooseModes(ctx, a, sa, what);
         ActionPlayer.chooseTargets(ctx, a, sa, player, what);
+        // How the ability reads on the stack.
         sa.setStackDescription(sa.toString());
         Player decider = null;
+        // "you may" triggers: the trigger's controller is asked when it resolves.
         if (t.hasParam("OptionalDecider")) {
             sa.setOptionalTrigger(true);
             decider = player;
         }
+        // WrappedAbility is how Forge holds a triggered ability on the stack: the trigger, its effect and who decides optional parts.
         return new WrappedAbility(t, sa, decider);
     }
 
@@ -203,6 +246,7 @@ public final class PutPlayer {
      */
     private static void paidObjects(final RunContext ctx, final Play a, final SpellAbility sa, final String what) {
         final String path = a.path();
+        // Cost parts are the pieces of a cost ("{T}", "Sacrifice a creature", mana, ...).
         for (final CostPart part : sa.getPayCosts().getCostParts()) {
             if (!CostPolicy.involvesChoice(part)) {
                 continue;
@@ -223,7 +267,9 @@ public final class PutPlayer {
                 if (!(o instanceof Card c)) {
                     throw ScenarioException.invalid(path + ".costs." + kind + "[" + i + "]", "expected a card");
                 }
+                // Forge remembers what was paid in lists kept on the ability: a copy of the card as it was before paying ("last-known information") ...
                 sa.addCostToHashList(CardCopyService.getLKICopy(c), cpl.getHashForLKIList(), true);
+                // Move the card to where paying the cost would have put it, with triggers off (they already happened).
                 withoutTriggers(ctx.game, () -> {
                     switch (kind) {
                         case "sacrifice", "discard" -> ctx.game.getAction().moveToGraveyard(c, null, (Map) null);
@@ -235,6 +281,7 @@ public final class PutPlayer {
                     }
                     return null;
                 });
+                // ... and the card itself. Effects such as Fling read these lists.
                 sa.addCostToHashList(c, cpl.getHashForCardList(), true);
             }
         }

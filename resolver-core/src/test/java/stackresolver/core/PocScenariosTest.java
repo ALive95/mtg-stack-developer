@@ -1,3 +1,9 @@
+/*
+ * PocScenariosTest.java: runs the three Phase 1 proof-of-concept scenarios (PocScenarios).
+ *
+ * Kept from Phase 1 as an independent check of the engine setup: each scenario must pass its
+ * own checks, and twenty runs must give identical reports (determinism).
+ */
 package stackresolver.core;
 
 import static org.testng.Assert.assertTrue;

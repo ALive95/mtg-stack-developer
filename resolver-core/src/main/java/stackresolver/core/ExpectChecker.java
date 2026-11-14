@@ -1,3 +1,11 @@
+/*
+ * ExpectChecker.java: compares a finished result with the scenario's "expect" block.
+ *
+ * Who uses it: Resolver.run, at the very end (and in failed() for scenarios that never started).
+ * The outcome is written into the result as {"passed": ..., "checks": [...]}, which the golden
+ * tests, the CLI (golden command) and TextReport read. It works on the result JSON only; it knows
+ * nothing about Forge. The expect block is for testing: users of the app normally have none.
+ */
 package stackresolver.core;
 
 import java.util.ArrayList;
@@ -26,8 +34,17 @@ public final class ExpectChecker {
     private ExpectChecker() {
     }
 
+    /**
+     * Runs every check in {@code expect}. An unknown key counts as a failure, so a typo cannot
+     * silently pass.
+     *
+     * @param expect the scenario's expect block
+     * @param result the result JSON built so far
+     * @return {"passed": true/false, "checks": [{what, ok, expected, actual}, ...]}
+     */
     public static JsonObject check(final JsonObject expect, final JsonObject result) {
         final JsonArray checks = new JsonArray();
+        // "passed &= x" keeps going after a failure, so the result lists every check, not only the first that failed.
         boolean passed = true;
         for (final String key : expect.keySet()) {
             final JsonElement want = expect.get(key);
@@ -67,6 +84,7 @@ public final class ExpectChecker {
         return o;
     }
 
+    /** Records one check (expected versus actual, compared with equals) and returns whether it passed. */
     private static boolean add(final JsonArray checks, final String what, final Object expected, final Object actual) {
         final boolean ok = Objects.equals(expected, actual);
         final JsonObject c = new JsonObject();
@@ -78,10 +96,12 @@ public final class ExpectChecker {
         return ok;
     }
 
+    /** The text of a JSON value, or null if absent. */
     private static String str(final JsonElement e) {
         return e == null ? null : e.getAsString();
     }
 
+    /** One player's entry in the result's {@code final} section, or null if the run did not get that far. */
     private static JsonObject player(final JsonObject result, final String p) {
         if (!result.has("final")) {
             return null;
@@ -90,6 +110,7 @@ public final class ExpectChecker {
         return ps.has(p) ? ps.getAsJsonObject(p) : null;
     }
 
+    /** A name or a list of names in the expect block, as a list. */
     private static List<String> names(final JsonElement e) {
         final List<String> out = new ArrayList<>();
         if (e.isJsonArray()) {
@@ -102,12 +123,14 @@ public final class ExpectChecker {
         return out;
     }
 
+    /** A sorted copy, so card lists compare regardless of order. */
     private static List<String> sorted(final List<String> l) {
         final List<String> c = new ArrayList<>(l);
         c.sort(null);
         return c;
     }
 
+    /** The "name" of each JSON object of a list. */
     private static List<String> namesOf(final JsonArray objects) {
         final List<String> out = new ArrayList<>();
         for (final JsonElement x : objects) {
@@ -116,10 +139,12 @@ public final class ExpectChecker {
         return out;
     }
 
+    /** Sorted names of a list of card objects. */
     private static List<String> sortedNames(final JsonArray objects) {
         return sorted(namesOf(objects));
     }
 
+    /** Names of the steps that were countered on resolution (all targets illegal), sorted; with {@code fizzledOnly} false: of all steps. */
     private static List<String> stepNames(final JsonObject result, final boolean fizzledOnly) {
         final List<String> out = new ArrayList<>();
         if (result.has("steps")) {

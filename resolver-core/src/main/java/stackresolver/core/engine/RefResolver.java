@@ -1,3 +1,10 @@
+/*
+ * RefResolver.java: turns the reference strings of a scenario ("B", "bears", "@bolt", "stack:1", "?creature") into Forge objects.
+ *
+ * Who uses it: ActionPlayer and PutPlayer, for targets and for the objects named in "costs".
+ * The reference syntax is documented in docs/scenario-format.md ("References").
+ * Forge targets are "GameObject"s: a Player, a Card, or a SpellAbility (a spell on the stack).
+ */
 package stackresolver.core.engine;
 
 import java.util.ArrayList;
@@ -29,12 +36,19 @@ public final class RefResolver {
     private RefResolver() {
     }
 
-    /** A player, a card or a stack object (spell or ability). */
+    /**
+     * A player, a card or a stack object (spell or ability). The order of the checks matters: player
+     * ids first, then "@", "stack:", scenario ids, and last card names.
+     *
+     * @param path JSON path of the reference, for error messages
+     * @throws ScenarioException if the reference names nothing, or several cards
+     */
     public static Object resolve(final RunContext ctx, final String ref, final String path) {
         final String r = ref.trim();
         if (ctx.players.containsKey(r)) {
             return ctx.players.get(r);
         }
+        // "@id": the spell or ability that an earlier action put on the stack. It may have left the stack since.
         if (r.startsWith("@")) {
             final SpellAbility sa = ctx.actionStackObjects.get(r.substring(1));
             if (sa == null) {
@@ -56,6 +70,7 @@ public final class RefResolver {
             }
             return c;
         }
+        // By card name (zones other than the library), accepted only if exactly one card matches.
         final List<Card> named = ctx.cardsNamed(r);
         if (named.size() == 1) {
             return named.get(0);
@@ -69,7 +84,9 @@ public final class RefResolver {
         throw ScenarioException.invalid(path, "\"" + r + "\" is not a player, an id or a card in the game" + Names.didYouMean(r, known));
     }
 
+    /** The stack entry holding this spell or ability, or null if it is no longer on the stack. */
     private static SpellAbilityStackInstance instanceOf(final RunContext ctx, final SpellAbility sa) {
+        // Iterating a MagicStack goes from the top down. A spell may have been copied, so match by Forge's ability id as well as by object.
         for (final SpellAbilityStackInstance si : ctx.game.getStack()) {
             if (si.getSpellAbility() == sa || si.getSpellAbility().getId() == sa.getId()) {
                 return si;
@@ -78,6 +95,7 @@ public final class RefResolver {
         return null;
     }
 
+    /** Resolves "stack:N" (position, top = 1) and "stack:cardId" (topmost object whose source is that card). */
     private static SpellAbility stackObject(final RunContext ctx, final String what, final String path) {
         final List<SpellAbilityStackInstance> stack = new ArrayList<>();
         ctx.game.getStack().forEach(stack::add); // top first
@@ -108,7 +126,10 @@ public final class RefResolver {
         throw ScenarioException.invalid(path, "nothing on the stack comes from \"" + what + "\"");
     }
 
-    /** A target for {@code tsa}; creates a placeholder for {@code ?} references when needed. */
+    /**
+     * The target for the targeting part {@code tsa}: a normal reference, or an unspecified one
+     * ({@code ?...}), for which a stand-in is chosen and an assumption is recorded.
+     */
     public static GameObject target(final RunContext ctx, final String ref, final SpellAbility tsa, final Player caster,
                                     final String path, final String what) {
         final String r = ref.trim();
@@ -116,7 +137,9 @@ public final class RefResolver {
             return generic(ctx, r.substring(1).trim().toLowerCase(), tsa, caster, path, what);
         }
         final Object o = resolve(ctx, r, path);
+        // A card on the stack used as a target means the spell it represents; a Forge target is the SpellAbility, not the card.
         if (o instanceof Card c && c.isInZone(ZoneType.Stack)) {
+            // MagicStack.getSpellMatchingHost: the spell on the stack whose source is that card.
             final SpellAbility spell = ctx.game.getStack().getSpellMatchingHost(c);
             if (spell != null) {
                 return spell;
@@ -125,11 +148,17 @@ public final class RefResolver {
         return (GameObject) o;
     }
 
+    /**
+     * Picks the stand-in for "?", "?player", "?creature", ...: a player (the opponent first) or a
+     * blank permanent that the ability can legally target. Every choice is noted as an assumption.
+     */
     private static GameObject generic(final RunContext ctx, final String kind, final SpellAbility tsa, final Player caster,
                                       final String path, final String what) {
         final Player opp = ctx.opponentOf(caster);
+        // "?" and "?player" try the opponent first, then the caster.
         if (kind.isEmpty() || kind.equals("player") || kind.equals("opponent")) {
             for (final Player p : List.of(opp, caster)) {
+                // canTarget applies the ability's own targeting restrictions (so Hexproof or "target creature" are respected).
                 if (tsa.canTarget(p)) {
                     ctx.assumptions.add(what + ": target not specified, " + p.getName() + " chosen as the unspecified player");
                     return p;
@@ -139,6 +168,7 @@ public final class RefResolver {
                 throw ScenarioException.invalid(path, what + " cannot target a player");
             }
         }
+        // "?" or "?permanent": try each kind of placeholder in turn until the ability accepts one.
         final List<String> kinds = kind.isEmpty() || kind.equals("permanent") ? SyntheticCards.PERMANENT_KINDS : List.of(kind);
         if (!kinds.stream().allMatch(SyntheticCards::hasPlaceholderKind)) {
             throw ScenarioException.invalid(path, "unknown generic target \"?" + kind + "\" (use ?, ?player, ?creature, ?artifact,"
@@ -146,8 +176,10 @@ public final class RefResolver {
         }
         for (final String k : kinds) {
             for (final Player controller : List.of(opp, caster)) {
+                // Place the blank card on a battlefield so that it can be a legal target ...
                 final Card c = SyntheticCards.placeholder(k, controller, ctx.game);
                 controller.getZone(ZoneType.Battlefield).add(c);
+                // ... not summoning sick, and with continuous effects recomputed so that its types and abilities are current.
                 c.setSickness(false);
                 ctx.game.getAction().checkStaticAbilities();
                 if (tsa.canTarget(c)) {
@@ -156,6 +188,7 @@ public final class RefResolver {
                             + controller.getName() + " [" + ctx.idOf(c) + "] stands in for it");
                     return c;
                 }
+                // Not targetable: take it off the battlefield again and try the next one.
                 controller.getZone(ZoneType.Battlefield).remove(c);
             }
         }

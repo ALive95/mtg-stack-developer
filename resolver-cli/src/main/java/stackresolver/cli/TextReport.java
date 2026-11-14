@@ -1,3 +1,10 @@
+/*
+ * TextReport.java: turns a result JSON into the readable summary printed by "resolve --text".
+ *
+ * Who uses it: Main (resolve command, --text). It only reads fields of the result JSON
+ * (docs/scenario-format.md, "Result"); it never touches Forge. The app has its own presentation
+ * of the same JSON in Kotlin.
+ */
 package stackresolver.cli;
 
 import java.util.ArrayList;
@@ -7,11 +14,18 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
-/** A readable summary of a result, for the terminal. */
+/**
+ * A readable summary of a result, for the terminal. Package-private: only Main uses it.
+ */
 final class TextReport {
     private TextReport() {
     }
 
+    /**
+     * Formats the result as text: status, problems, a pending question, the stack, each resolution
+     * step with its changes, the final board, assumptions, warnings, answers used, the AI's decisions
+     * and the expect checks. Sections that are empty are left out.
+     */
     static String render(final JsonObject r) {
         final StringBuilder b = new StringBuilder();
         if (r.has("scenario")) {
@@ -137,6 +151,7 @@ final class TextReport {
         return b.toString();
     }
 
+    /** One line per change: life deltas, new cards, cards that moved between zones. */
     private static List<String> changeLines(final JsonObject ch) {
         final List<String> out = new ArrayList<>();
         for (final String p : ch.getAsJsonObject("life").keySet()) {
@@ -155,12 +170,14 @@ final class TextReport {
         return out;
     }
 
+    /** "1. Lightning Bolt [bolt]: text  (spell, A)". */
     private static String stackLine(final JsonObject o) {
         return o.get("position").getAsInt() + ". " + o.get("name").getAsString() + " [" + o.get("source").getAsString() + "]: "
                 + o.get("text").getAsString() + "  (" + o.get("kind").getAsString()
                 + ", " + o.get("controller").getAsString() + ")";
     }
 
+    /** Prints a titled bullet list for a result field that is a list; nothing if it is missing or empty. */
     private static void section(final StringBuilder b, final String title, final JsonObject r, final String key,
                                 final java.util.function.Function<JsonElement, String> line) {
         if (!r.has(key) || r.getAsJsonArray(key).isEmpty()) {
@@ -172,6 +189,7 @@ final class TextReport {
         }
     }
 
+    /** The elements of a JSON list of strings, joined with commas. */
     private static String join(final JsonArray a) {
         final List<String> l = new ArrayList<>();
         a.forEach(e -> l.add(e.getAsString()));

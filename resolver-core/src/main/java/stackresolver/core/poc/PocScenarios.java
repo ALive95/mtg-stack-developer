@@ -1,3 +1,12 @@
+/*
+ * PocScenarios.java: the three Phase 1 proof-of-concept scenarios, written as plain Java with their own pass/fail checks.
+ *
+ * Who uses it: PocScenariosTest (TestNG), the CLI's "poc" command (with timings) and the app's
+ * SpikeRunner (the Android feasibility spike), so the same checks run on the JVM and on a phone.
+ * Each scenario builds a PocGame, casts through Forge's AI cast path and resolves everything. The
+ * real scenarios (scenarios/*.json) are run by Resolver instead; these remain as an independent
+ * cross-check of the engine setup.
+ */
 package stackresolver.core.poc;
 
 import java.util.ArrayList;
@@ -27,21 +36,33 @@ public final class PocScenarios {
         }
     }
 
-    /** Everything a scenario run produced. Equal reports mean identical runs. */
+    /**
+     * Everything a scenario run produced. Equal reports mean identical runs.
+     *
+     * @param name                 scenario name
+     * @param stackBeforeResolving the stack, top first, once everything is cast
+     * @param checks               the pass/fail checks
+     * @param gameLog              Forge's game log
+     * @param events               the event stream
+     */
     public record Report(String name, List<String> stackBeforeResolving, List<Check> checks,
                          List<String> gameLog, List<String> events) {
+        /** True if every check held. */
         public boolean passed() {
             return checks.stream().allMatch(Check::ok);
         }
     }
 
+    /** A report and how long the run took. */
     public record Timed(Report report, long nanos) {
     }
 
+    /** The names accepted by {@link #run}. */
     public static List<String> names() {
         return List.of("Pyromancer + Bolt + Counterspell", "Bolt fizzles (Unsummon)", "Death trigger (Doomed Traveler)");
     }
 
+    /** Runs one scenario by name. */
     public static Report run(final String name) {
         return switch (name) {
             case "Pyromancer + Bolt + Counterspell" -> pyromancerBoltCounterspell();
@@ -51,24 +72,29 @@ public final class PocScenarios {
         };
     }
 
+    /** Runs one scenario and measures it. */
     public static Timed timed(final String name) {
         final long t0 = System.nanoTime();
         final Report r = run(name);
         return new Timed(r, System.nanoTime() - t0);
     }
 
+    /** Collects checks with short helper methods. */
     private static final class Checks {
         final List<Check> list = new ArrayList<>();
 
+        /** Check that two values are equal. */
         void eq(final String what, final Object expected, final Object actual) {
             list.add(new Check(what, Objects.equals(expected, actual), String.valueOf(actual)));
         }
 
+        /** Check a condition. */
         void that(final String what, final boolean ok, final Object actual) {
             list.add(new Check(what, ok, String.valueOf(actual)));
         }
     }
 
+    /** True if element {@code i} of the list exists and starts with the prefix. */
     private static boolean startsWith(final List<String> l, final int i, final String prefix) {
         return l.size() > i && l.get(i).startsWith(prefix);
     }
@@ -120,6 +146,7 @@ public final class PocScenarios {
         final List<String> stack = g.stackTopFirst();
         g.resolveAll();
 
+        // A spell that lost all its targets is "countered on resolution": Forge reports it as GameEventSpellResolved with hasFizzled() true.
         final List<Boolean> fizzled = new ArrayList<>();
         for (final GameEvent e : g.events.events) {
             if (e instanceof GameEventSpellResolved r) {
@@ -158,6 +185,7 @@ public final class PocScenarios {
                 afterBolt.size() == 1 && afterBolt.get(0).startsWith("Doomed Traveler"), afterBolt);
         c.eq("Traveler in B's graveyard", List.of("Doomed Traveler 1/1"), PocGame.names(g.b, ZoneType.Graveyard));
         c.eq("B has a Spirit token", List.of("Spirit Token 1/1"), PocGame.names(g.b, ZoneType.Battlefield));
+        // Keyword "Flying" is a property of the token card created by the death trigger.
         c.that("the Spirit has flying", bf.size() == 1 && bf.get(0).hasKeyword("Flying"), bf);
         return new Report("Death trigger (Doomed Traveler)", stack, c.list, g.gameLog(), g.events.lines());
     }

@@ -1,3 +1,15 @@
+/*
+ * CardCatalog.java: what the app needs to know about a card before anything is resolved.
+ *
+ * Who uses it: the app (EngineHost and the card search and "add to stack" screens: search box,
+ * card details, the options of "what can I put on the stack from this card"), the CLI's "search"
+ * and "card" commands, and CardCatalogTest. It returns plain typed records (CardInfo,
+ * StackOption, TargetSpec) instead of JSON so Kotlin can use them directly.
+ *
+ * Nothing here decides a rule. To find out what a card offers, it builds a small throw-away
+ * Forge game (like Abilities does) with the card in hand, graveyard and battlefield and asks
+ * Forge's own objects (SpellAbility, Trigger, TargetRestrictions) what they say.
+ */
 package stackresolver.core;
 
 import java.util.ArrayList;
@@ -54,7 +66,10 @@ public final class CardCatalog {
     private CardCatalog() {
     }
 
-    /** One face of a card as printed (a single-faced card has one). */
+    /**
+     * One face of a card as printed (a single-faced card has one). Fields are display text; power,
+     * toughness and loyalty are null when the face has none.
+     */
     public record Face(String name, String manaCost, String typeLine, String text, String power, String toughness,
                        String loyalty) {
     }
@@ -66,14 +81,18 @@ public final class CardCatalog {
      * @param kinds   lower-case kinds of legal targets: player, creature, planeswalker, battle, permanent,
      *                artifact, enchantment, land, spell, card, ... (approximate: the engine has the last word)
      * @param zones   zones the targets are in: battlefield, stack, graveyard, ... (players have none)
+     * @param min     fewest targets
+     * @param max     most targets
      * @param generic the reference to use when the target does not matter ({@code "?"}), or {@code null}
      *                when an unspecified target is not possible (a spell on the stack, a card in a graveyard)
      */
     public record TargetSpec(String prompt, List<String> kinds, List<String> zones, int min, int max, String generic) {
+        /** Whether a player is a legal target. */
         public boolean canTargetPlayers() {
             return kinds.contains("player") || kinds.contains("opponent") || kinds.contains("any");
         }
 
+        /** Whether the targets are spells or abilities on the stack. */
         public boolean onStack() {
             return zones.contains("stack");
         }
@@ -84,13 +103,17 @@ public final class CardCatalog {
      *
      * @param kind        {@code spell}, {@code ability} or {@code trigger}
      * @param label       short label ("Spell", "Stomp (adventure)", "Flashback", "Ability 2", "Trigger")
-     * @param face        for spells: the face cast ({@code put}'s {@code face}), or {@code null}
-     * @param alt         for spells: the alternative cost ({@code put}'s {@code alt}), or {@code null}
-     * @param index       1-based ability or trigger number ({@code put}'s {@code ability}/{@code trigger}); 0 for spells
+     * @param text        the rules text of this spell, ability or trigger
+     * @param cost        the printed cost ("{1}{R}", "{T}, Sacrifice ~"); empty for triggers
+     * @param face        for spells: the face cast (the {@code face} field of a put action), or {@code null}
+     * @param alt         for spells: the alternative cost (the {@code alt} field), or {@code null}
+     * @param index       1-based ability or trigger number (the {@code ability} or {@code trigger} field); 0 for spells
      * @param mana        a mana ability: shown, but it never uses the stack
      * @param unsupported why it cannot be put on the stack yet, or {@code null}
      * @param xRequired   the cost has X: it must be chosen when the object is added
      * @param modes       the modes of a modal spell or ability (empty if not modal)
+     * @param minModes    fewest modes to choose (0 if not modal)
+     * @param maxModes    most modes to choose (0 if not modal)
      * @param kicker      kicker costs ("Kicker {4}"), in scenario order (kicker 1, kicker 2)
      * @param targets     the targeting parts, in scenario order (for a modal object: none, see modeTargets)
      * @param modeTargets for a modal object: the targeting parts of each mode; the scenario lists the
@@ -100,6 +123,7 @@ public final class CardCatalog {
                               boolean mana, String unsupported, boolean xRequired, List<String> modes, int minModes,
                               int maxModes, List<String> kicker, List<TargetSpec> targets,
                               List<List<TargetSpec>> modeTargets) {
+        /** Whether the app can offer this option: not a mana ability and nothing unsupported. */
         public boolean addable() {
             return !mana && unsupported == null;
         }
@@ -108,15 +132,24 @@ public final class CardCatalog {
     /**
      * A card as printed.
      *
+     * @param name      the card's full name
+     * @param manaCost  the mana cost as Forge writes it; for split cards both halves joined by " // "
+     * @param typeLine  "Creature — Human Shaman"
+     * @param text      rules text, one line per ability
      * @param imageName the name to look the card up by on Scryfall (the full card name)
      * @param colors    W, U, B, R, G in that order; empty for colourless
+     * @param permanent whether it can be on the battlefield (not an instant or sorcery)
+     * @param faces     each face (one for ordinary cards)
+     * @param options   everything that can go on the stack from this card
      */
     public record CardInfo(String name, String manaCost, String typeLine, String text, String power, String toughness,
                            String loyalty, List<String> colors, boolean permanent, boolean creature, boolean land,
                            List<Face> faces, List<StackOption> options, String imageName) {
     }
 
+    /** Card info already built, by full card name (building one runs a small Forge game). */
     private static final Map<String, CardInfo> INFO = new ConcurrentHashMap<>();
+    /** The search index, built on first use: {normalized name, lookup key} pairs. "volatile" makes the lazy build safe across threads. */
     private static volatile List<String[]> searchIndex;
 
     // ---- search ----------------------------------------------------------------------------------------
@@ -132,6 +165,7 @@ public final class CardCatalog {
             return List.of();
         }
         final List<String[]> index = index();
+        // Four tiers, best match first: exact, prefix, a word starts with it, substring (only from 3 letters, to avoid noise).
         final List<List<String>> tiers = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         for (final String[] e : index) {
             final String n = e[0];
@@ -167,12 +201,14 @@ public final class CardCatalog {
 
     /** Normalized name → lookup key, built once from the card name index. */
     private static List<String[]> index() {
+        // Double-checked locking: the unsynchronized first test keeps the common case fast, the synchronized block makes sure only one thread builds the index.
         List<String[]> idx = searchIndex;
         if (idx == null) {
             synchronized (CardCatalog.class) {
                 idx = searchIndex;
                 if (idx == null) {
                     final List<String[]> list = new ArrayList<>();
+                    // The card reader's lookup keys are every name the lazy index knows, including face names (our overlay of CardStorageReader).
                     final CardStorageReader reader = ForgeBootstrap.cardReader();
                     if (reader != null) {
                         for (final String k : reader.getLookupKeys()) {
@@ -192,6 +228,7 @@ public final class CardCatalog {
         return idx;
     }
 
+    /** The card's proper name for a lookup key, or null if it cannot be loaded. */
     private static String displayName(final String key) {
         final PaperCard pc = CardLookup.find(key.replace('_', ' '));
         return pc == null ? null : pc.getName();
@@ -205,18 +242,22 @@ public final class CardCatalog {
         if (paper == null) {
             return null;
         }
+        // computeIfAbsent: build once per card; later calls (and other threads) get the stored value.
         return INFO.computeIfAbsent(paper.getName(), n -> build(paper));
     }
 
+    /** Reads a PaperCard's printed data (CardRules is Forge's parsed card script) and lists its stack options. */
     private static CardInfo build(final PaperCard paper) {
         final CardRules rules = paper.getRules();
         final List<Face> faces = new ArrayList<>();
+        // getAllFaces: front, back, adventure half, split halves.
         for (final ICardFace f : rules.getAllFaces()) {
             if (f != null) {
                 faces.add(face(f));
             }
         }
         final ICardFace main = rules.getMainPart();
+        // A split card (Fire // Ice) shows both halves in one line.
         final boolean split = rules.getSplitType() == CardSplitType.Split && rules.getOtherPart() != null;
         final String manaCost = split ? cost(main.getManaCost()) + " // " + cost(rules.getOtherPart().getManaCost())
                 : cost(main.getManaCost());
@@ -250,6 +291,7 @@ public final class CardCatalog {
         return s == null || s.isBlank() ? null : s;
     }
 
+    /** The colours of a card as W, U, B, R, G letters, in that order. */
     private static List<String> colors(final ColorSet c) {
         final List<String> out = new ArrayList<>();
         if (c.hasWhite()) {
@@ -272,6 +314,11 @@ public final class CardCatalog {
 
     // ---- stack options ---------------------------------------------------------------------------------
 
+    /**
+     * Everything that can be put on the stack from the named card, built by loading a throw-away
+     * game and asking Forge: spells (every face and alternative cost), activated and mana abilities,
+     * triggered abilities. The order and numbering are the scenario format's.
+     */
     private static List<StackOption> options(final String name) {
         final String json = "{\"format\":\"stack-scenario/1\",\"players\":[{\"id\":\"A\",\"hand\":[{\"id\":\"inhand\",\"card\":"
                 + Resolver.GSON.toJson(name) + "}],\"graveyard\":[{\"id\":\"ingrave\",\"card\":" + Resolver.GSON.toJson(name)
@@ -320,6 +367,7 @@ public final class CardCatalog {
                 final String label = acts.size() > 1 ? "Ability " + i : "Ability";
                 out.add(option("ability", label, inPlay, sa, null, null, i++, false, null));
             }
+            // Mana abilities are listed for completeness but never go on the stack.
             for (final SpellAbility sa : inPlay.getManaAbilities()) {
                 sa.setActivatingPlayer(a);
                 out.add(option("ability", "Mana ability", inPlay, sa, null, null, 0, true, null));
@@ -327,6 +375,7 @@ public final class CardCatalog {
         }
 
         // triggered abilities
+        // Triggered abilities: each is turned into the ability the trigger would put on the stack (what PutPlayer builds), and those that cannot be put on a stack alone are marked unsupported.
         final List<Trigger> triggers = new ArrayList<>(inHand.getTriggers());
         int t = 1;
         for (final Trigger tr : triggers) {
@@ -363,11 +412,13 @@ public final class CardCatalog {
         return List.copyOf(out);
     }
 
+    /** The name of the face this spell belongs to. */
     private static String faceName(final Card host, final SpellAbility sa) {
         final CardStateName st = sa.getCardStateName() == null ? CardStateName.Original : sa.getCardStateName();
         return host.hasState(st) ? host.getState(st).getName() : host.getName();
     }
 
+    /** " (adventure)", " (back)" or similar, to tell the faces of one card apart. */
     private static String faceKind(final Card host, final SpellAbility sa) {
         final CardStateName st = sa.getCardStateName() == null ? CardStateName.Original : sa.getCardStateName();
         return switch (st) {
@@ -382,6 +433,7 @@ public final class CardCatalog {
         return alt.replaceAll("([a-z])([A-Z])", "$1 $2");
     }
 
+    /** Builds one StackOption from a Forge spell or ability: text, cost, X, modes, kicker, targets. */
     private static StackOption option(final String kind, final String label, final Card host, final SpellAbility sa,
                                       final String face, final String alt, final int index, final boolean mana,
                                       final String unsupported) {
@@ -414,6 +466,7 @@ public final class CardCatalog {
                 minModes, maxModes, List.copyOf(kicker), targets, List.copyOf(modeTargets));
     }
 
+    /** The targeting parts of a spell or ability and its sub-abilities. */
     private static List<TargetSpec> targets(final Card host, final SpellAbility sa) {
         final List<TargetSpec> targets = new ArrayList<>();
         for (SpellAbility s = sa; s != null; s = s.getSubAbility()) {
@@ -424,6 +477,7 @@ public final class CardCatalog {
         return List.copyOf(targets);
     }
 
+    /** An integer from Forge script text, or the default if it is not a plain number (an expression such as "X"). */
     private static int parseInt(final String s, final int dflt) {
         try {
             return Integer.parseInt(s.trim());
@@ -436,8 +490,10 @@ public final class CardCatalog {
     static TargetSpec target(final Card host, final SpellAbility s) {
         final TargetRestrictions tr = s.getTargetRestrictions();
         final Set<String> kinds = new LinkedHashSet<>();
+        // ValidTgts entries look like "Creature.nonBlack" or "Any": the part before the first "." "+" or "$" is the kind of target.
         for (final String v : tr.getValidTgts()) {
             String k = v.split("[.+$]", 2)[0].trim().toLowerCase(Locale.ROOT);
+            // "Any target" means player, creature, planeswalker or battle.
             if (k.equals("any")) {
                 kinds.add("player");
                 kinds.add("creature");
@@ -467,6 +523,7 @@ public final class CardCatalog {
         }
         int min;
         int max;
+        // Some targeting counts are expressions Forge can only evaluate with a card in play; fall back to exactly one.
         try {
             min = tr.getMinTargets(host, s);
             max = tr.getMaxTargets(host, s);
@@ -474,6 +531,7 @@ public final class CardCatalog {
             min = 1;
             max = 1;
         }
+        // "?" (unspecified target) only makes sense when a player or a permanent can be the target.
         final boolean playerOk = kinds.contains("player") || kinds.contains("opponent");
         final boolean permanentOk = zones.contains("battlefield");
         final String generic = playerOk || permanentOk ? "?" : null;

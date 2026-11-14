@@ -1,3 +1,21 @@
+/*
+ * Resolver.java: the front door of the engine. Scenario JSON in, result JSON out.
+ *
+ * Who uses it: resolver-cli (Main: resolve, golden, ...), the app (EngineHost, on its engine
+ * thread), the golden tests, Golden, and ExpectChecker's callers. Everything else in this module
+ * is a step of what run() does, in this order:
+ *
+ *   1. ScenarioParser.parse        JSON text -> Scenario (checks the file's shape)
+ *   2. ScenarioLoader.load         Scenario -> Forge game with the board in place
+ *   3. prelude actions             ActionPlayer.play + StepRunner.resolveNext, kept out of the result
+ *   4. the actions                 ActionPlayer.play (-> PutPlayer.put in stack mode); "resolve" steps
+ *   5. resolve what is left        StepRunner.resolveNext until the stack is empty
+ *   6. build the result JSON       status, steps, final board, changes, log, events, expect checks
+ *
+ * If anything goes wrong a ScenarioException (or a question for the user, DecisionLog.NeedsInput)
+ * unwinds to the catch blocks in run(Scenario), which turn it into a status and problems. The
+ * result format "stack-result/1" is described in docs/scenario-format.md.
+ */
 package stackresolver.core;
 
 import java.io.PrintWriter;
@@ -47,10 +65,13 @@ public final class Resolver {
 
     /** The Forge commit the engine is built from (update together with the submodule). */
     public static final String FORGE_COMMIT = "07d4f918";
+    /** Value of the result's {@code format} field. */
     public static final String RESULT_FORMAT = "stack-result/1";
 
+    /** Shared JSON writer: pretty-printed, and "<" ">" "'" are not escaped (card texts contain them). */
     public static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
+    /** Runs a scenario given as JSON text. */
     public static JsonObject run(final String scenarioJson) {
         final JsonElement root;
         try {
@@ -61,6 +82,7 @@ public final class Resolver {
         return run(root);
     }
 
+    /** Runs a scenario given as a parsed JSON tree (the app builds scenarios this way). */
     public static JsonObject run(final JsonElement scenarioJson) {
         final Scenario s;
         try {
@@ -71,6 +93,7 @@ public final class Resolver {
         return run(s);
     }
 
+    /** The result of a scenario that could not even be started: status and problems only (plus the expect check, so golden tests of invalid scenarios work). */
     private static JsonObject failed(final JsonElement scenarioJson, final ScenarioException e) {
         final JsonObject out = header(null);
         out.addProperty("status", e.status.json);
@@ -81,6 +104,7 @@ public final class Resolver {
         return out;
     }
 
+    /** The first fields every result has: format, scenario name, engine version. */
     private static JsonObject header(final Scenario s) {
         final JsonObject out = new JsonObject();
         out.addProperty("format", RESULT_FORMAT);
@@ -91,20 +115,27 @@ public final class Resolver {
         return out;
     }
 
+    /**
+     * Runs a parsed scenario. This is the main method: see the file header for the sequence. The
+     * result is built from whatever state the run reached, even when it stopped early.
+     */
     public static JsonObject run(final Scenario s) {
         final RunContext ctx = new RunContext(s);
         final JsonObject out = header(s);
         Status status = Status.RESOLVED;
         List<ScenarioException.Problem> problems = List.of();
+        // timeline: the stack after each action; steps: one entry per resolution.
         final JsonArray timeline = new JsonArray();
         final JsonArray steps = new JsonArray();
         JsonArray stackBefore = new JsonArray();
+        // Bookkeeping to report only what the real actions changed, not the prelude: event and log counts, where each card was, each player's life.
         JsonObject boardBefore = null;
         int preludeEvents = 0;
         int preludeLog = 0;
         final Map<String, String> zonesBefore = new HashMap<>();
         final Map<String, Integer> lifeBefore = new LinkedHashMap<>();
         try {
+            // Mode "ask" or "auto" and the scenario's answers: the DecisionLog applies them in order.
             ctx.decisions.configure(s.options().askDecisions(), s.choices());
             ScenarioLoader.load(ctx);
             // prelude: history of this turn, fully resolved, kept out of the log
@@ -123,6 +154,7 @@ public final class Resolver {
             for (final Map.Entry<String, Player> e : ctx.players.entrySet()) {
                 lifeBefore.put(e.getKey(), e.getValue().getLife());
             }
+            // From here on decisions are recorded, asked or answered; before, the AI decided silently.
             ctx.decisions.enable(true);
 
             for (final Scenario.Action a : s.actions()) {
@@ -130,6 +162,7 @@ public final class Resolver {
                     ActionPlayer.play(ctx, p, s.options().checkTiming());
                 } else if (a instanceof Scenario.Resolve r) {
                     int n = r.count();
+                    // A "resolve" step: n objects, or all of them if the count is -1.
                     while ((n < 0 || n-- > 0) && StepRunner.canContinue(ctx)) {
                         steps.add(resolveStep(ctx, steps.size() + 1, s.options().boards()));
                     }
@@ -143,10 +176,12 @@ public final class Resolver {
             if (s.options().boards()) {
                 boardBefore = finalState(ctx);
             }
+            // Whatever is still on the stack resolves, one object per step.
             while (StepRunner.canContinue(ctx)) {
                 steps.add(resolveStep(ctx, steps.size() + 1, s.options().boards()));
             }
             status = afterChecks(ctx);
+            // Strict mode: any choice the AI had to make makes the status needs_input.
             if (s.options().strict() && !ctx.decisions.all().isEmpty() && status == Status.RESOLVED) {
                 status = Status.NEEDS_INPUT;
                 problems = ctx.decisions.all().stream()
@@ -154,11 +189,13 @@ public final class Resolver {
                                 + (d.source() == null ? "" : ", " + d.source()) + ")"))
                         .toList();
             }
+        // The run reached a question: the question itself is read from the DecisionLog below.
         } catch (final DecisionLog.NeedsInput e) {
             status = Status.NEEDS_INPUT;
         } catch (final ScenarioException e) {
             status = e.status;
             problems = e.problems;
+        // A bug in the engine or in Forge: report it as a status, with the top of the stack trace, instead of crashing the caller.
         } catch (final RuntimeException | StackOverflowError e) {
             status = Status.ENGINE_ERROR;
             final StringWriter sw = new StringWriter();
@@ -212,6 +249,7 @@ public final class Resolver {
             }
             out.add("events", ev);
         }
+        // The scenario's own checks (golden tests); they run on the finished result JSON.
         if (s.expect() != null) {
             out.add("expect", ExpectChecker.check(s.expect(), out));
         }
@@ -220,6 +258,7 @@ public final class Resolver {
 
     // ---- checks after the run -----------------------------------------------------------------------
 
+    /** Checks done after the stack is empty: game over, unknown cards that mattered, placeholder targets that left. Returns the status. */
     private static Status afterChecks(final RunContext ctx) {
         Status status = Status.RESOLVED;
         if (ctx.game.isGameOver()) {
@@ -232,7 +271,9 @@ public final class Resolver {
             ctx.warnings.add("the game ended" + (losers.isEmpty() ? "" : ": " + String.join(", ", losers) + " lost")
                     + "; the rest of the stack was not resolved");
         }
+        // Unknown (hidden) cards that moved to a graveyard or exile are assumed not to matter; on the battlefield or stack they make the result incomplete.
         final Map<String, Integer> unknownMoved = new LinkedHashMap<>();
+        // getCardsIn collects all cards in the given zones, from both players.
         for (final Card c : ctx.game.getCardsIn(List.of(ZoneType.Battlefield, ZoneType.Stack, ZoneType.Graveyard, ZoneType.Exile))) {
             if (SyntheticCards.isUnknown(c)) {
                 if (c.isInZone(ZoneType.Battlefield) || c.isInZone(ZoneType.Stack)) {
@@ -259,6 +300,7 @@ public final class Resolver {
 
     // ---- JSON pieces ------------------------------------------------------------------------------
 
+    /** The problems as a JSON list of {path, message}. */
     private static JsonArray problems(final List<ScenarioException.Problem> ps) {
         final JsonArray a = new JsonArray();
         for (final ScenarioException.Problem p : ps) {
@@ -270,6 +312,7 @@ public final class Resolver {
         return a;
     }
 
+    /** A question for the user as JSON: index, options, the default, and a sentence on how to answer. */
     private static JsonObject questionJson(final DecisionLog.Question q) {
         final JsonObject o = new JsonObject();
         o.addProperty("index", q.index());
@@ -304,12 +347,14 @@ public final class Resolver {
         return o;
     }
 
+    /** A list of texts as a JSON array. */
     private static JsonArray strings(final List<String> l) {
         final JsonArray a = new JsonArray();
         l.forEach(a::add);
         return a;
     }
 
+    /** The AI's decisions as JSON. */
     private static JsonArray decisions(final List<DecisionLog.Decision> ds) {
         final JsonArray a = new JsonArray();
         for (final DecisionLog.Decision d : ds) {
@@ -328,6 +373,7 @@ public final class Resolver {
         return a;
     }
 
+    /** A short name for something in the result: a player's id, a card's scenario id, or a description. */
     private static String ref(final RunContext ctx, final Object o) {
         if (o instanceof Player p) {
             return p.getName();
@@ -338,19 +384,23 @@ public final class Resolver {
         return ctx.describe(o);
     }
 
+    /** The stack as JSON, top first: position, source, kind (spell, ability, trigger, copy), controller, text, targets. */
     private static JsonArray stack(final RunContext ctx) {
         final JsonArray a = new JsonArray();
         int pos = 1;
+        // A MagicStack iterates from the top down; position 1 is the object that resolves next.
         for (final SpellAbilityStackInstance si : ctx.game.getStack()) {
             final SpellAbility sa = si.getSpellAbility();
             final JsonObject o = new JsonObject();
             o.addProperty("position", pos++);
             o.addProperty("source", ctx.idOf(si.getSourceCard()));
             o.addProperty("name", si.getSourceCard().getName());
+            // A trigger is a stack entry of its own kind; a copy is marked on the ability; otherwise a spell or an activated ability.
             o.addProperty("kind", si.isTrigger() ? "trigger" : sa.isCopied() ? "copy" : sa.isSpell() ? "spell" : "ability");
             o.addProperty("controller", sa.getActivatingPlayer() == null ? null : sa.getActivatingPlayer().getName());
             o.addProperty("text", ctx.clean(si.getStackDescription()));
             final JsonArray targets = new JsonArray();
+            // Targets can belong to the ability or to its sub-abilities.
             for (SpellAbility s = sa; s != null; s = s.getSubAbility()) {
                 if (s.usesTargeting()) {
                     for (final GameObject t : s.getTargets()) {
@@ -380,6 +430,7 @@ public final class Resolver {
         return o;
     }
 
+    /** One resolution as JSON: what resolved, how it ended, what is left on the stack. */
     private static JsonObject step(final RunContext ctx, final StepRunner.Step st, final int n) {
         final JsonObject o = new JsonObject();
         o.addProperty("step", n);
@@ -394,12 +445,15 @@ public final class Resolver {
         return o;
     }
 
+    /** Remembers where every card is ("A's hand", "stack", ...), to compare before and after. */
     private static void snapshotZones(final RunContext ctx, final Map<String, String> into) {
+        // getCardsInGame includes hidden unknown cards; they are told apart by their name later.
         for (final Card c : ctx.game.getCardsInGame()) {
             into.put(ctx.idOf(c), where(c)); // unknown cards too ("unknown#<n>"), counted together in changes
         }
     }
 
+    /** Human-readable position of a card: "A's battlefield", "stack", "B's graveyard". */
     private static String where(final Card c) {
         final ZoneType z = c.getZone() == null ? null : c.getZone().getZoneType();
         final String zone = z == null ? "outside the game" : z.name().toLowerCase();
@@ -407,6 +461,7 @@ public final class Resolver {
                 : z == ZoneType.Stack ? "stack" : c.getOwner().getName() + "'s " + zone;
     }
 
+    /** The board as JSON: life, poison, permanents, and the other zones (unknown cards are only counted). */
     private static JsonObject finalState(final RunContext ctx) {
         final JsonObject players = new JsonObject();
         for (final Map.Entry<String, Player> e : ctx.players.entrySet()) {
@@ -448,6 +503,7 @@ public final class Resolver {
         return o;
     }
 
+    /** Cards in a stable order (by scenario id), so results are the same on every run. */
     private static List<Card> sorted(final RunContext ctx, final Iterable<Card> cards) {
         final List<Card> l = new ArrayList<>();
         cards.forEach(l::add);
@@ -455,6 +511,7 @@ public final class Resolver {
         return l;
     }
 
+    /** One permanent as JSON, with only the fields that are not default (tapped, damage, counters, ...). */
     private static JsonObject permanent(final RunContext ctx, final Card c) {
         final JsonObject o = new JsonObject();
         o.addProperty("id", ctx.idOf(c));
@@ -488,6 +545,10 @@ public final class Resolver {
         return o;
     }
 
+    /**
+     * What changed between a snapshot and now: life deltas, cards that moved between zones, and cards that
+     * appeared (tokens, copies). Unknown cards are counted together instead of listed.
+     */
     private static JsonObject changes(final RunContext ctx, final Map<String, String> before, final Map<String, Integer> lifeBefore) {
         final JsonObject o = new JsonObject();
         final JsonObject life = new JsonObject();
@@ -502,6 +563,7 @@ public final class Resolver {
         final JsonArray created = new JsonArray();
         final Map<String, String> after = new HashMap<>();
         snapshotZones(ctx, after);
+        // Cards a "cast by name" action created in a hand etc. count as having been there before.
         ctx.createdByActions.forEach(before::putIfAbsent);
         final List<String> ids = new ArrayList<>(after.keySet());
         Collections.sort(ids);
@@ -510,6 +572,7 @@ public final class Resolver {
             if (id.startsWith("unknown#")) {
                 final String was = before.get(id);
                 if (was != null && !was.equals(after.get(id))) {
+                    // A \u0000 character joins "from" and "to" into one key so identical moves can be counted.
                     unknownMoves.merge(was + "\u0000" + after.get(id), 1, Integer::sum);
                 }
                 continue;
@@ -535,6 +598,7 @@ public final class Resolver {
                 moved.add(x);
             }
         }
+        // Cards that were in the game before and are gone now (e.g. a token that ceased to exist, a spell copy).
         for (final String id : before.keySet()) {
             if (!after.containsKey(id) && !id.startsWith("unknown#") && !"stack".equals(before.get(id))) {
                 final JsonObject x = new JsonObject();
@@ -558,7 +622,9 @@ public final class Resolver {
         return o;
     }
 
+    /** Forge's game log as JSON text lines, oldest first, skipping the first {@code skip} (the prelude). */
     private static JsonArray gameLog(final RunContext ctx, final int skip) {
+        // getLogEntries(null) returns every entry, newest first, so reverse it.
         final List<GameLogEntry> entries = new ArrayList<>(ctx.game.getGameLog().getLogEntries(null));
         Collections.reverse(entries);
         final JsonArray a = new JsonArray();

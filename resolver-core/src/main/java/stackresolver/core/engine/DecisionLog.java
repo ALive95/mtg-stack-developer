@@ -1,3 +1,18 @@
+/*
+ * DecisionLog.java: how the choices that come up during resolution are answered, asked or left to the AI.
+ *
+ * Who uses it: RecordingController (the player controller; it calls decide() for every Forge
+ * decision that matters), StepRunner (target changes of triggers and copies), RunContext (owns the
+ * log; teaches it how to name cards), Resolver (configures it with the scenario's answers and
+ * reads back what was asked, answered or decided by the AI for the result JSON).
+ *
+ * The three outcomes of decide(), in this order:
+ *   1. an answer is left in the scenario's "choices": validate it and use it;
+ *   2. none left and we are in "ask" mode: throw NeedsInput, which stops the run with a question;
+ *   3. otherwise (mode "auto"): use the AI's default and note it in the result ("aiDecisions").
+ * The user's answer to a question is added to "choices" and the scenario is run again from the
+ * start; nothing is ever paused in the middle of Forge's code.
+ */
 package stackresolver.core.engine;
 
 import java.util.ArrayList;
@@ -34,8 +49,15 @@ public final class DecisionLog {
      * A question for the user.
      *
      * @param index   position of the answer in {@code choices} (0-based)
+     * @param player  the player who must decide
+     * @param kind    short label of the decision ("order triggers", "choose a card", ...)
+     * @param source  the card or ability that caused the decision
+     * @param prompt  the question in words
+     * @param options the possible answers
+     * @param min     fewest options to choose
+     * @param max     most options to choose
      * @param order   the answer is an ordering of all options
-     * @param dflt    what the AI would answer
+     * @param dflt    what the AI would answer (option values)
      */
     public record Question(int index, String player, String kind, String source, String prompt, List<Option> options,
                            int min, int max, boolean order, List<String> dflt) {
@@ -47,24 +69,36 @@ public final class DecisionLog {
 
     /** Thrown to stop the run at a question (also recorded, in case Forge catches it on the way out). */
     public static final class NeedsInput extends RuntimeException {
+        // "transient": not saved if the exception is serialized (the Question is not serializable).
         public final transient Question question;
 
         NeedsInput(final Question q) {
+            // null cause, no suppression, writableStackTrace=false: the exception is used for control flow, so skip the costly stack trace.
             super("needs input: " + q.prompt(), null, false, false);
             this.question = q;
         }
     }
 
+    /** AI choices (mode auto or "default" answers), for the result's {@code aiDecisions}. */
     private final List<Decision> decisions = new ArrayList<>();
+    /** Questions answered by the scenario, for the result's {@code answers}. */
     private final List<Answered> answered = new ArrayList<>();
+    /** Whether decisions are recorded at all: off during the prelude (the AI decides silently) and before the real run. */
     private boolean enabled;
+    /** Mode "ask" (true) or "auto" (false). */
     private boolean ask;
+    /** The scenario's {@code choices}, in order. */
     private List<JsonElement> answers = List.of();
+    /** Index of the next unused answer. */
     private int next;
+    /** The question the run stopped at, if any. */
     private Question pending;
+    /** A ScenarioException thrown by a bad answer; kept because Forge may swallow exceptions thrown from controller methods. */
     private RuntimeException failure;
+    /** Callback naming cards, players and abilities. */
     private Function<Object, String> describer = String::valueOf;
 
+    /** Callback giving the machine-readable value of an object (the id an answer may use). */
     private Function<Object, String> valuer = String::valueOf;
 
     /** How cards, players and abilities are named in decisions (scenario ids instead of Forge's). */
@@ -84,10 +118,12 @@ public final class DecisionLog {
         this.cleaner = cleaner;
     }
 
+    /** Cleans a Forge text (card numbers become scenario ids); returns null for null. */
     public String clean(final String text) {
         return text == null ? null : cleaner.apply(text);
     }
 
+    /** The value that identifies this object in options and answers. */
     public String valueOf(final Object o) {
         return valuer.apply(o);
     }
@@ -97,11 +133,13 @@ public final class DecisionLog {
         return next < answers.size() || ask;
     }
 
+    /** Sets the mode ({@code ask}) and the list of answers to use, in order. */
     public void configure(final boolean ask, final List<JsonElement> answers) {
         this.ask = ask;
         this.answers = answers == null ? List.of() : answers;
     }
 
+    /** A readable name for an object or a list of objects ("nothing" if empty or null). */
     public String describe(final Object o) {
         if (o == null) {
             return "nothing";
@@ -116,6 +154,7 @@ public final class DecisionLog {
         return describer.apply(o);
     }
 
+    /** Turns recording on or off. */
     public void enable(final boolean on) {
         enabled = on;
     }
@@ -131,18 +170,22 @@ public final class DecisionLog {
         }
     }
 
+    /** The AI's choices so far. */
     public List<Decision> all() {
         return decisions;
     }
 
+    /** The questions that got an answer, in order. */
     public List<Answered> answered() {
         return answered;
     }
 
+    /** The question the run stopped at, or null. */
     public Question pending() {
         return pending;
     }
 
+    /** The error caused by an invalid answer, or null. */
     public RuntimeException failure() {
         return failure;
     }
@@ -155,16 +198,28 @@ public final class DecisionLog {
     /**
      * Decides: the next answer from the scenario, or a question, or the AI's default.
      *
-     * @param dflt the AI's answer, as option values
+     * @param player  who decides
+     * @param kind    short label of the decision
+     * @param source  the card or ability behind it
+     * @param prompt  the question in words
+     * @param options the legal answers
+     * @param min     fewest options to choose
+     * @param max     most options to choose
+     * @param order   true if the answer is an ordering of all options
+     * @param dflt    the AI's answer, as option values
      * @return the chosen option values (validated)
+     * @throws NeedsInput in ask mode when the scenario has no answer left
+     * @throws ScenarioException if the scenario's answer is not a valid option
      */
     public List<String> decide(final String player, final String kind, final String source, final String prompt,
                                final List<Option> options, final int min, final int max, final boolean order,
                                final List<String> dflt) {
         final Question q = new Question(next, player, kind, source, prompt, List.copyOf(options), min, max, order, dflt);
+        // An answer is available: consume it.
         if (next < answers.size()) {
             final JsonElement a = answers.get(next);
             next++;
+            // "default" means: let the engine's AI answer this one.
             if (a.isJsonPrimitive() && a.getAsJsonPrimitive().isString() && a.getAsString().equalsIgnoreCase("default")) {
                 answered.add(new Answered(q, dflt, true));
                 return dflt;
@@ -179,14 +234,17 @@ public final class DecisionLog {
             answered.add(new Answered(q, chosen, false));
             return chosen;
         }
+        // No answer, ask mode: remember the question and unwind the run with an exception.
         if (ask) {
             pending = q;
             throw new NeedsInput(q);
         }
+        // Auto mode: the AI's choice stands, and the result lists it.
         decisions.add(new Decision(player, kind, source, prompt, labels(q, dflt)));
         return dflt;
     }
 
+    /** The labels of the given option values, joined with commas, for display. */
     private static String labels(final Question q, final List<String> values) {
         final List<String> out = new ArrayList<>();
         for (final String v : values) {
@@ -195,6 +253,7 @@ public final class DecisionLog {
         return out.isEmpty() ? "nothing" : String.join(", ", out);
     }
 
+    /** Checks an answer (a value or a list of values) against the question and returns the option values it names. */
     private static List<String> validate(final Question q, final JsonElement a) {
         final String path = "choices[" + q.index() + "]";
         final List<JsonElement> parts = new ArrayList<>();
@@ -211,6 +270,7 @@ public final class DecisionLog {
                 throw ScenarioException.invalid(path, "expected a value or a list of values");
             }
             final JsonPrimitive prim = p.getAsJsonPrimitive();
+            // true/false in the scenario mean "yes"/"no".
             final String raw = prim.isBoolean() ? (prim.getAsBoolean() ? "yes" : "no") : prim.getAsString();
             final String v = match(q, raw);
             if (v == null) {

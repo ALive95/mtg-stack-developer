@@ -1,3 +1,11 @@
+/*
+ * Names.java: text helpers for card names.
+ *
+ * Used wherever a name typed by the user has to be matched against a card name or an id:
+ * ScenarioParser, RefResolver and ScenarioLoader (ids and "did you mean" hints), CardLookup and
+ * CardCatalog (card name lookup and search), ActionPlayer, PutPlayer, RunContext, DecisionLog
+ * (matching answers to options), ExpectChecker (comparing card names). Pure Java, no Forge.
+ */
 package stackresolver.core.util;
 
 import java.text.Normalizer;
@@ -9,14 +17,17 @@ import java.util.Locale;
 
 /** Small text helpers: normalized comparison and "did you mean" suggestions. */
 public final class Names {
+    /** Static helpers only; not meant to be instantiated. */
     private Names() {
     }
 
     /** Lower case, accents stripped, apostrophes dropped, other punctuation and spaces collapsed to one space. */
     public static String normalize(final String s) {
+        // NFD splits "é" into "e" + a combining accent; \p{M} (any combining mark) then removes the accent.
         final String noAccents = Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
         final StringBuilder b = new StringBuilder();
         boolean space = false;
+        // Apostrophes vanish ("Kolaghan's" matches "Kolaghans"); other punctuation counts as a space.
         for (final char c0 : noAccents.toLowerCase(Locale.ROOT).toCharArray()) {
             if (c0 == '\'' || c0 == '’') {
                 continue;
@@ -34,7 +45,9 @@ public final class Names {
         return b.toString();
     }
 
+    /** Levenshtein edit distance: the fewest single-character insertions, deletions or substitutions turning a into b. */
     public static int distance(final String a, final String b) {
+        // Dynamic programming over two rows only: prev = distances for the previous character of a, cur = this one.
         final int[] prev = new int[b.length() + 1];
         final int[] cur = new int[b.length() + 1];
         for (int j = 0; j <= b.length(); j++) {
@@ -53,16 +66,20 @@ public final class Names {
 
     /**
      * Up to {@code max} candidates close to {@code wanted} (by edit distance on normalized text,
-     * prefix matches first), or an empty list if nothing is reasonably close.
+     * prefix matches first), or an empty list if nothing is reasonably close. Names that are much
+     * longer than the input are compared on their first characters only, so a half-typed name still
+     * finds its card.
      */
     public static List<String> suggest(final String wanted, final Collection<String> candidates, final int max) {
         final String w = normalize(wanted);
+        // Allow about one typo per three letters, at least two.
         final int limit = Math.max(2, w.length() / 3);
         record Scored(String name, int score) {
         }
         final List<Scored> scored = new ArrayList<>();
         for (final String c : candidates) {
             final String n = normalize(c);
+            // Score 0 for a prefix match; else edit distance (+1 when only the start of a long name was compared).
             final int d = n.startsWith(w) ? 0 : distance(w, n.length() > w.length() + limit ? n.substring(0, w.length()) : n)
                     + (n.length() > w.length() + limit ? 1 : 0);
             if (d <= limit) {
