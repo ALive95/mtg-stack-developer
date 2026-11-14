@@ -70,10 +70,25 @@ API 34 was tried).
 
 ## 5. Larger features not started
 
-- **More than two players in the engine** (work plan item 4, stretch): the life counter handles 2–6,
-  but a stack involves only the two linked seats ("Who is involved?"). The engine (`resolver-core`)
-  builds a two-player Forge game; supporting N players means the scenario format (`players` beyond
-  A and B, `docs/scenario-format.md`), `ScenarioLoader`, and the table view's seat layout.
+- **A stack involving more than two players** (to do; Lorenzo, 14 Nov 2026). In a multiplayer game
+  (Commander, 3–6 players) a stack often has spells and abilities from three or more players, and
+  targets on any of them: e.g. C bolts D's creature, A responds with a counterspell, B counters
+  that. Today the life counter handles 2–6 players, but a stack involves only two linked seats
+  ("Who is involved?" picks A and B), and the engine builds a two-player Forge game. Forge itself
+  supports multiplayer games, so the ruling stays Forge's; the work is ours:
+  - scenario format (`docs/scenario-format.md`): players beyond A and B (C, D, …), each with life,
+    battlefield, graveyard, hand; turn order and whose turn it is (it matters for APNAP order of
+    triggers and for "each opponent");
+  - `resolver-core`: `ScenarioLoader` creates N players, `Resolver` reports per-player changes and
+    boards for all of them; new golden scenarios for 3–4 players (e.g. "each opponent loses 1",
+    triggers of several players ordered APNAP);
+  - app model: `Model.kt`/`Editing.kt` with a list of players instead of A/B; the item sheet's
+    controller and target pickers offer every player; `LifeGame`'s `StackLink` becomes "which seats
+    take part" (or simply all seats), and "Apply to life counter" applies every player's change;
+  - UI: the stack editor's controller badge and colours per player; the table view
+    (`ui/table/TableView.kt`) uses the life counter's seat layout (`LifeGame.seatLayout`) instead of
+    fixed A-bottom/B-top;
+  - keep the two-player case exactly as it is now (existing scenarios and saved stacks must load).
 - **Table view with more seats**: once the engine has N players, `ui/table/TableView.kt` needs the
   life counter's seat layout (`LifeGame.seatLayout`) instead of fixed A-bottom/B-top.
 - Plan items still open in `docs/plan.md` (sections 7 and 11): Play Store listing, privacy text,
