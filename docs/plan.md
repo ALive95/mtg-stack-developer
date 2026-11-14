@@ -217,14 +217,14 @@ Done early because it is the second biggest risk.
 - [x] Save scenarios locally (JSON files), export/import JSON, share via Android share sheet, open `.json` files; the current stack is kept between launches.
 - [x] "Report a wrong result" (shares scenario + answers + steps + engine version), unsupported options shown disabled with the reason, About screen with the Fan Content Policy notice, GPL notice and Forge/Scryfall attribution, engine check page.
 - [ ] Accessibility basics: TalkBack labels on the stack cards and search done; font scaling and a light theme not checked. Dark theme only.
-- [ ] Run on a device: layout, gestures, Scryfall downloads, API 26–28.
+- [ ] Run on a device: layout, gestures, Scryfall downloads, API 26–28. *(Emulator, API 34, done 14 Nov 2026; a real phone and API 26–28 not yet.)*
 
 **Deliverable:** installable APK with the golden scenarios as built-in examples.
 
 ### Phase 6 — Robustness (ongoing)
 - [ ] Grow golden scenarios: copies, storm, replacement effects, layers, protection, ward, board wipes with death triggers, simultaneous triggers, split second.
 - [ ] Cross-check against judge rulings and the Comprehensive Rules; file upstream Forge bugs when found.
-- [ ] CI (GitHub Actions): build, TestNG + golden scenarios on every commit and on every Forge upgrade.
+- [ ] CI (GitHub Actions): build, TestNG + golden scenarios on every commit and on every Forge upgrade. *(Workflow written 14 Nov 2026, `.github/workflows/android.yml`: tests + a signed test APK on a rolling `testing` pre-release; not run yet, needs a push and the signing secrets.)*
 
 ### Phase 7 — Release on Google Play
 - [ ] Register a Google Play developer account early (identity verification takes time).
@@ -305,3 +305,12 @@ Done early because it is the second biggest risk.
 - The model is plain Kotlin (`model/`) and tested on the JVM against the real engine (16 TestNG tests, `gradlew :app:testDebugUnitTest`), including every golden scenario read into the editor and back.
 - Verification: the cloud workspace has no Gradle/Android SDK access, so the app's Kotlin was compiled with Kotlin 2.2.10 + the Compose compiler against the AndroidX/Compose jars from the PC's Gradle cache (connected for this session). Not run on a device yet.
 - Delivery: the commits are in `build/transfer/stack-update.bundle` on the PC and the files are already in the working tree (see the session summary for the two git commands).
+
+**14 Nov 2026 (Claude Code on the PC, autonomous session) — device loop, life counter, table animation, photo import, code guide.** (work plan: `docs/workplan-2026-11-14.md`)
+- Device loop: `scripts/device.sh` works in Git Bash (build, install, `ui`, `tap`, `drag`, `shot`, `burst`, `record`, `log`); fixed: Android Studio now bundles Java 25, too new for Gradle 8.14, so the script uses the JDK Android Studio runs Gradle with (JBR 21); `uninstall` and a hint when the signing key differs; quieter `log`. Phone testing: `docs/testing-on-phone.md` (USB, Wi-Fi, APK file, GitHub builds, Obtainium).
+- Test builds: a testing signing key outside the repository (release builds use it when `STACK_KEYSTORE` and passwords are set); versionName `0.2.0-dev+<commit>` (About shows it); GitHub Actions workflow builds and tests on every push to `main` and publishes the APK on a rolling `testing` pre-release. Not run yet: needs the four secrets and a push.
+- App: swipe a card off the stack to remove it, with Undo (targets restored). Life counter as the home screen (2–6 players, panels turned toward their players, ±1 / hold ±10, running total then history, new game, players and starting life, dice and coin, screen kept on), linked to the resolver (two seats as A and B, life totals in, "Apply to life counter" out). Resolution as an animation on a table (glow, fly to graveyard/battlefield, slash for countered on resolution, explode, shatter, dissolve, bounce, token pop, counting life; Resolve all plays in sequence; skip; speed normal/fast/off), driven by `model/StepAnimation.kt` (JVM-tested on golden scenarios). Photo import v1 (ML Kit OCR behind `TextReader`, `CardCatalog.matchTitle`, grouping in `model/PhotoCards.kt`, review screen; permanents to a battlefield, spells to the stack).
+- Engine: comments only, plus a fix of a user-visible question text ("order cards0 going to …"); `CardCatalog.matchTitle`, `isTypeLineFragment`, `isPermanent` for the photo import.
+- Code guide `docs/guide/00–07` and comments throughout `resolver-core`, `resolver-cli` and the app (comment-only commits checked by comparing the code with comments stripped).
+- Verified on the emulator (Pixel 3a, API 34, release build) with screenshots and recordings in `build/device/`. Tests: 61 engine, 55 app, all passing. What is left: `docs/remaining-work.md`.
+- Open: ML Kit vs. Tesseract (licence); push + GitHub secrets; a real phone; the photo import on real photos (and speed: tens of seconds on the emulator); more than two players in the engine (work plan, item 4 stretch).
