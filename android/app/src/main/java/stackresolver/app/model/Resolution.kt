@@ -1,10 +1,17 @@
 package stackresolver.app.model
 
+// The state of one resolution as the user steps through it. A Resolution is immutable: "next" gives a
+// new Resolution with one more step shown. The engine runs once to the end; this class only decides how
+// much of its answer is on screen. Used by AppViewModel (it keeps the current Resolution in a state
+// variable) and by ui/MainScreen, ui/Sheets and ui/table (they read it). Tested in ModelEngineTest.
+
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonPrimitive
 
 /** Runs a scenario: scenario JSON in, result JSON out (the engine's `Resolver.run`, on its thread). */
+// A typealias is just a name for a function type: any `(JsonObject) -> JsonObject` is an Engine. The app passes
+// EngineHost's runner; tests pass `Resolver.run` directly, so no Android is needed.
 typealias Engine = (JsonObject) -> JsonObject
 
 /**
@@ -30,6 +37,7 @@ data class Resolution(
     /** Every step is on screen and nothing is left to answer. */
     val done: Boolean get() = !result.failed && shown >= result.steps.size && !result.asks
 
+    /** The step that was just shown, or `null` before the first. */
     val lastStep: Step? get() = if (shown == 0) null else result.steps[shown - 1]
 
     /** The stack as it is now on screen, top first. */
@@ -63,9 +71,11 @@ data class Resolution(
      * @param values option values, or `["default"]` to let the engine's AI answer
      */
     fun answer(values: List<String>, engine: Engine): Resolution {
+        // "default" is a magic answer that tells the engine to let Forge's AI choose; anything else is a list of option values.
         val answer: JsonElement = if (values == listOf("default")) JsonPrimitive("default") else ScenarioJson.answer(values)
         val choices = choices + answer
         val result = RunResult.parse(engine(ScenarioJson.build(situation, choices)))
+        // Same position as before, capped in case the new run has fewer steps. The steps themselves are re-derived, not kept.
         val again = Resolution(situation, choices, result, shown = shown.coerceAtMost(result.steps.size), all = all)
         return if (all) again.toEnd() else again.next()
     }

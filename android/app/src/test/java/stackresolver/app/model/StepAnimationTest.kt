@@ -20,6 +20,7 @@ class StepAnimationTest {
         ForgeBootstrap.initializeFromSystemProperty(true)
     }
 
+    // scenarios/ is looked for in a few places, as the working folder depends on how the tests are started; `prefix` is e.g. "01-"
     /** Runs a golden scenario the way the app does (with boards) and returns its result. */
     private fun golden(prefix: String): RunResult {
         val dir = listOf("scenarios", "../scenarios", "../../scenarios").map { File(it) }.first { it.isDirectory }

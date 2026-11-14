@@ -91,17 +91,24 @@ private const val HOLD_REPEAT_MS = 450L
 /** The life counter screen (the app's home screen). */
 @Composable
 fun LifeScreen(vm: AppViewModel) {
+    // `vm.life` is Compose state: reading it here subscribes this function, so every life change redraws the panels.
     val game = vm.life
     // Keep the screen on while the counter is shown (a phone on the table must not lock mid-game).
     // View.keepScreenOn sets FLAG_KEEP_SCREEN_ON on the window while this view is attached.
     val view = LocalView.current
+    // DisposableEffect runs its block when the screen appears and `onDispose` when it leaves (the key `Unit` never changes,
+    // so it runs once per appearance): a set-up with a matching clean-up, here the keep-screen-on flag.
     DisposableEffect(Unit) {
         view.keepScreenOn = true
         onDispose { view.keepScreenOn = false }
     }
+    // which dialog is open (null = none); local screen state, not worth keeping in the view model
     var dialog by remember { mutableStateOf<LifeDialog?>(null) }
 
+    // BoxWithConstraints gives the size of the area (`maxHeight`), which the hub's position is computed from.
+    // `systemBarsPadding` keeps the panels clear of the status and navigation bars.
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding()) {
+        // the trailing lambda draws one panel; SeatGrid decides where each goes (from LifeGame.layout) and passes a size modifier
         SeatGrid(game) { seat, mod -> Panel(vm, seat, game.players[seat], game.pending[seat], game.layout.seats[seat], mod) }
         // The hub sits on the border between two rows nearest the middle, so it never covers a life
         // total (with 3 rows, the exact middle would be the centre of the middle row's panels).
@@ -117,6 +124,7 @@ fun LifeScreen(vm: AppViewModel) {
         )
     }
 
+    // An exhaustive `when` on the enum (plus null): Kotlin refuses to compile if a dialog is added and not handled here.
     when (dialog) {
         LifeDialog.WHO -> WhoDialog(game, onDismiss = { dialog = null }) { link -> dialog = null; vm.openStack(link) }
         LifeDialog.PLAYERS -> PlayersDialog(game, onDismiss = { dialog = null }, onApply = { count, start, names ->
@@ -140,6 +148,8 @@ fun LifeScreen(vm: AppViewModel) {
 /** The dialogs the hub can open. */
 private enum class LifeDialog { WHO, PLAYERS, DICE, HISTORY, NEW_GAME }
 
+// Rows are `Column` children with `weight(1f)` (equal height); within a row each panel's `weight` is its column span, so a
+// seat that spans two columns is twice as wide.
 /** Lays the panels out on the grid of [LifeGame.layout]: rows of equal height, cells of equal width. */
 @Composable
 private fun SeatGrid(game: LifeGame, panel: @Composable (seat: Int, modifier: Modifier) -> Unit) {
@@ -159,6 +169,8 @@ private fun SeatGrid(game: LifeGame, panel: @Composable (seat: Int, modifier: Mo
 /** One player's panel, turned to face its player. */
 @Composable
 private fun Panel(vm: AppViewModel, seat: Int, player: LifePlayer, pending: Int?, place: Seat, modifier: Modifier) {
+    // (LaunchedEffect(pending): the block restarts every time `pending` changes, so each tap postpones the commit; if the
+    // composable leaves the screen first, the block is cancelled.)
     // Commit the running total 2 s after the last change: the effect restarts whenever it changes.
     LaunchedEffect(pending) {
         if (pending != null) {
@@ -170,6 +182,7 @@ private fun Panel(vm: AppViewModel, seat: Int, player: LifePlayer, pending: Int?
         modifier.padding(3.dp).clip(RoundedCornerShape(18.dp)).background(LifeColors[player.color % LifeColors.size])
             .semantics { contentDescription = "${player.name}, ${player.life} life" },
     ) {
+        // turns the face (texts and touch areas) by the seat's quarter turns; see rotateQuarterTurns below
         Box(Modifier.fillMaxSize().rotateQuarterTurns(place.quarterTurns)) {
             PanelFace(player, pending, onDelta = { vm.lifeAdjust(seat, it) })
         }
@@ -181,6 +194,7 @@ private fun Panel(vm: AppViewModel, seat: Int, player: LifePlayer, pending: Int?
 private fun PanelFace(player: LifePlayer, pending: Int?, onDelta: (Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The number fills about 45% of the panel's height, but never more than a third of its width.
+        // `.sp` here turns a plain number into a text size; the life number scales with the panel so it stays readable at 2 or 6 players
         val lifeSize = minOf(maxHeight.value * 0.45f, maxWidth.value * 0.33f).sp
         Column(Modifier.fillMaxSize()) {
             HalfButton(+1, "${player.name}: gain 1 life", Modifier.weight(1f).fillMaxWidth(), onDelta)
@@ -198,6 +212,8 @@ private fun PanelFace(player: LifePlayer, pending: Int?, onDelta: (Int) -> Unit)
                 // the running total, just right of the number, red for a loss and green for a gain
                 Text(
                     if (pending > 0) "+$pending" else "−${-pending}",
+                    // A custom `layout` modifier: measure the label normally, but report a size of 0 x 0 and place it 8 dp to the right of
+                    // its slot, so the running total hangs beside the life number without moving the number.
                     Modifier.align(Alignment.TopEnd).layout { m, c ->
                         // placed outside the number's box (to its right), without changing the box's size
                         val p = m.measure(c)
@@ -216,10 +232,16 @@ private fun PanelFace(player: LifePlayer, pending: Int?, onDelta: (Int) -> Unit)
  */
 @Composable
 private fun HalfButton(sign: Int, label: String, modifier: Modifier, onDelta: (Int) -> Unit) {
+    // The gesture coroutine below lives across redraws; `rememberUpdatedState` makes it always call the newest `onDelta`
+    // instead of the one captured when the gesture handler was started.
     val delta by rememberUpdatedState(onDelta)
     Box(
         modifier
             .semantics { contentDescription = label }
+            // Raw touch handling. `awaitEachGesture` loops once per finger-down..up; `awaitFirstDown` suspends until a finger lands;
+            // `launch` starts the "hold" timer in parallel; `waitForUpOrCancellation` suspends until the finger lifts. A quick tap
+            // lifts before the timer fires (`repeated` is still false) and counts as one step; a hold fires the timer, and lifting
+            // afterwards does not add a tap.
             .pointerInput(sign) {
                 coroutineScope {
                     awaitEachGesture {
@@ -248,15 +270,18 @@ private fun HalfButton(sign: Int, label: String, modifier: Modifier, onDelta: (I
  * content is measured with width and height swapped, so a tall cell holds a wide, sideways panel.
  */
 fun Modifier.rotateQuarterTurns(quarterTurns: Int): Modifier {
+    // a modulo that is never negative (Kotlin's `%` can give a negative result)
     val q = ((quarterTurns % 4) + 4) % 4
     if (q == 0) return this
     return this.layout { measurable, c ->
         val swap = q % 2 == 1
+        // for a sideways panel the available width and height trade places (a tall cell holds a wide panel turned on its side)
         val inner = if (swap) Constraints(c.minHeight, c.maxHeight, c.minWidth, c.maxWidth) else c
         val p = measurable.measure(inner)
         val w = if (swap) p.height else p.width
         val h = if (swap) p.width else p.height
         layout(w, h) {
+            // (`placeWithLayer { rotationZ = ... }` draws the already measured content rotated; touches are rotated with it)
             // centre, then rotate around the centre (a graphics layer also turns touch input)
             p.placeWithLayer((w - p.width) / 2, (h - p.height) / 2) { rotationZ = 90f * q }
         }
@@ -275,6 +300,7 @@ private fun Hub(modifier: Modifier, onStack: () -> Unit, onMenu: (LifeDialog) ->
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Default.MoreVert, contentDescription = null, tint = Palette.Text) }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                // a local helper that builds one menu row; it closes the menu, then opens the chosen dialog
                 val item = @Composable { label: String, d: LifeDialog ->
                     DropdownMenuItem(text = { Text(label) }, onClick = { open = false; onMenu(d) })
                 }
@@ -296,6 +322,7 @@ private fun Hub(modifier: Modifier, onStack: () -> Unit, onMenu: (LifeDialog) ->
 @Composable
 private fun WhoDialog(game: LifeGame, onDismiss: () -> Unit, onOpen: (StackLink) -> Unit) {
     val start = game.linkOrDefault()
+    // `mutableIntStateOf`: a state holder specialised for Int (avoids boxing); `by` makes it read and write like a variable
     var a by remember { mutableIntStateOf(start.a) }
     var b by remember { mutableIntStateOf(start.b) }
     AlertDialog(
@@ -338,7 +365,9 @@ private fun SeatChoice(game: LifeGame, selected: Int, disabled: Int? = null, onP
 private fun PlayersDialog(game: LifeGame, onDismiss: () -> Unit, onApply: (count: Int, start: Int, names: List<String>) -> Unit) {
     var count by remember { mutableIntStateOf(game.players.size) }
     var start by remember { mutableIntStateOf(game.startingLife) }
+    // one editable name per possible seat (six), so changing the player count does not lose a typed name
     val names = remember { androidx.compose.runtime.mutableStateListOf(*Array(LifeGame.MAX_PLAYERS) { i -> game.players.getOrNull(i)?.name ?: "Player ${i + 1}" }) }
+    // changing the number of players or the starting life starts a new game; renaming alone does not
     val resets = count != game.players.size || start != game.startingLife
     AlertDialog(
         onDismissRequest = onDismiss,

@@ -1,5 +1,10 @@
 package stackresolver.app.ui
 
+// The full-page screens other than the two main ones: the lists of examples and saved stacks, the dialogs
+// to save and import, About (notices, licences, the images switch) and the engine check. Each is a
+// composable that takes the AppViewModel and sets `vm.screen` to go elsewhere; MainActivity's `App`
+// decides which one is shown. For how to read the Compose code see the primer at the top of CardViews.kt.
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,10 +59,16 @@ import stackresolver.app.Screen
 import stackresolver.app.SpikeRunner
 import stackresolver.app.images.CardImages
 
+/**
+ * The frame every page shares: a back arrow with the title on top, then [content]. `statusBarsPadding`
+ * and `navigationBarsPadding` keep the page clear of the system bars (the app draws edge to edge, see
+ * MainActivity). `content: @Composable () -> Unit` is the page's body, passed in as a lambda.
+ */
 @Composable
 private fun Page(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().background(Palette.Background).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            // this arrow icon is deprecated in favour of an auto-mirrored one (it flips in right-to-left languages); the plain one still works, so the warning is silenced
             @Suppress("DEPRECATION")
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = Palette.Text) }
             Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Palette.Text)
@@ -66,11 +77,19 @@ private fun Page(title: String, onBack: () -> Unit, content: @Composable () -> U
     }
 }
 
+/**
+ * A list of scenarios (examples or saved stacks): tap one to open it in the editor; with [onDelete] each
+ * row also has a delete button. [header] is an optional composable shown above the list.
+ */
 @Composable
 fun ScenarioList(title: String, entries: List<ScenarioEntry>, empty: String, onBack: () -> Unit, onOpen: (ScenarioEntry) -> Unit,
                  onDelete: ((ScenarioEntry) -> Unit)? = null, header: (@Composable () -> Unit)? = null) {
+    // A copy that Compose watches (`mutableStateListOf`), so deleting a row removes it from the screen at once
+    // without asking the view model for a new list. `remember(entries)` rebuilds it if `entries` changes.
     val list = remember(entries) { mutableStateListOf<ScenarioEntry>().also { it.addAll(entries) } }
     Page(title, onBack) {
+        // LazyColumn is a scrolling list that only builds the rows currently visible (like Android's RecyclerView).
+        // `key = { it.source }` gives each row a stable identity, so a deletion animates the right row.
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (header != null) item { header() }
             if (list.isEmpty()) item { Text(empty, color = Palette.Muted, fontSize = 14.sp) }
@@ -96,6 +115,7 @@ fun ScenarioList(title: String, entries: List<ScenarioEntry>, empty: String, onB
     }
 }
 
+/** The built-in examples (the golden scenarios). `remember { vm.examples() }` reads the asset files once, not on every redraw. */
 @Composable
 fun ExamplesScreen(vm: AppViewModel) {
     ScenarioList(
@@ -108,6 +128,7 @@ fun ExamplesScreen(vm: AppViewModel) {
     )
 }
 
+/** The saved stacks, with a button to save the current one (it asks for a name through [onSave]). */
 @Composable
 fun SavedScreen(vm: AppViewModel, onSave: () -> Unit) {
     ScenarioList(
@@ -121,6 +142,7 @@ fun SavedScreen(vm: AppViewModel, onSave: () -> Unit) {
 /** Asks for a name, then saves. */
 @Composable
 fun SaveDialog(initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    // the text being typed lives here, local to the dialog; it is only passed on when the user taps Save
     var name by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -153,9 +175,11 @@ fun ImportDialog(onImport: (String) -> Unit, onOpenFile: () -> Unit, onDismiss: 
     )
 }
 
+/** About: version, the Fan Content Policy notice, the card-images switch and cache, licences and links. */
 @Composable
 fun AboutScreen(vm: AppViewModel, onOpenUrl: (String) -> Unit) {
     val context = LocalContext.current
+    // `LocalContext.current` (above) is the Android Context, needed for the preferences file the switch writes to.
     var images by remember { mutableStateOf(CardImages.enabled) }
     var cache by remember { mutableStateOf(CardImages.diskBytes()) }
     Page("About", onBack = { vm.screen = Screen.MAIN }) {
@@ -203,6 +227,7 @@ fun AboutScreen(vm: AppViewModel, onOpenUrl: (String) -> Unit) {
     }
 }
 
+// a tappable blue text line
 @Composable
 private fun Link(text: String, onClick: () -> Unit) {
     Text(text, color = Palette.Info, fontSize = 14.sp, modifier = Modifier.clickable(onClick = onClick).padding(vertical = 6.dp))
@@ -214,6 +239,8 @@ fun EngineCheckScreen(vm: AppViewModel) {
     val context = LocalContext.current
     val lines = remember { mutableStateListOf<String>() }
     var running by remember { mutableStateOf(false) }
+    // rememberCoroutineScope: a coroutine scope tied to this screen, for starting work from a button's click handler
+    // (`scope.launch { }` below). It is cancelled when the screen leaves.
     val scope = rememberCoroutineScope()
     Page("Engine check", onBack = { vm.screen = Screen.ABOUT }) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -222,6 +249,8 @@ fun EngineCheckScreen(vm: AppViewModel) {
             AccentButton(if (running) "Running…" else "Run", Modifier.fillMaxWidth(), enabled = !running && vm.ready) {
                 running = true
                 lines.clear()
+                // The runner reports each line from the engine thread; `Handler(mainLooper).post` hops to the main thread, which
+                // is the only thread that may change the list the screen shows.
                 val runner = SpikeRunner(context.applicationContext) { l ->
                     SpikeRunner.logLine(l)
                     android.os.Handler(android.os.Looper.getMainLooper()).post { lines += "${if (l.ok == false) "✗ " else ""}${l.label}: ${l.value}" }
@@ -229,6 +258,7 @@ fun EngineCheckScreen(vm: AppViewModel) {
                 runner.deviceInfo().forEach { lines += "${it.label}: ${it.value}" }
                 scope.launch {
                     try {
+                        // the measurements run on the engine thread (the same one every Forge call uses)
                         withContext(EngineHost.dispatcher) { runner.runScenarios() }
                     } catch (t: Throwable) {
                         lines += "ERROR: $t"
@@ -244,6 +274,7 @@ fun EngineCheckScreen(vm: AppViewModel) {
     }
 }
 
+/** Puts [content] in the middle of the available space. */
 @Composable
 fun Centered(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }

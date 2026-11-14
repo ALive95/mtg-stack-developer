@@ -1,5 +1,11 @@
 package stackresolver.app.model
 
+// Converts the editor's Situation to scenario JSON (stack-scenario/1) and back. The same JSON is what
+// the engine runs, what is saved on the phone, shared and attached to a bug report.
+// Used by: AppViewModel (run, save, share, load) and Resolution (rebuild the scenario with answers).
+// It uses Gson (a Java JSON library): JsonObject/JsonArray are mutable trees, `addProperty` sets a
+// value, `add` sets a child. The format is described in docs/scenario-format.md.
+
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
@@ -12,10 +18,13 @@ import com.google.gson.JsonPrimitive
  * docs/scenario-format.md), which is also the save, share and bug-report format.
  */
 object ScenarioJson {
+    /** The value of the scenario's "format" field. */
     const val FORMAT = "stack-scenario/1"
 
+    // One shared Gson that prints indented text and does not turn < > & into unicode escapes (card text has them).
     private val gson = GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create()
 
+    /** A JSON tree as indented text. */
     fun pretty(e: JsonElement): String = gson.toJson(e)
 
     /**
@@ -30,10 +39,12 @@ object ScenarioJson {
         } else {
             editorScenario(s)
         }
+        // the answers are always rebuilt from `choices`, never carried over from an imported file
         root.remove("choices")
         if (choices.isNotEmpty()) {
             root.add("choices", JsonArray().also { a -> choices.forEach { a.add(it) } })
         }
+        // "boards" asks the engine to report the board after every step; it is an app option, so `export` removes it again
         val options = root.getAsJsonObject("options") ?: JsonObject().also { root.add("options", it) }
         if (boards) options.addProperty("boards", true) else options.remove("boards")
         return root
@@ -44,6 +55,10 @@ object ScenarioJson {
         root.getAsJsonObject("options")?.let { if (it.size() == 0) root.remove("options") }
     }
 
+    /**
+     * The scenario for an editable situation: both players (life and zones only when they differ from
+     * the defaults), the active player, and one action per stack item.
+     */
     private fun editorScenario(s: Situation): JsonObject {
         val root = JsonObject()
         root.addProperty("format", FORMAT)
@@ -77,6 +92,7 @@ object ScenarioJson {
         return root
     }
 
+    // `return@apply` leaves only the `apply { }` block (it is a lambda); cards outside the battlefield get id and name only.
     private fun boardCard(c: BoardCard): JsonObject = JsonObject().apply {
         addProperty("id", c.id)
         addProperty("card", c.card)
@@ -88,6 +104,11 @@ object ScenarioJson {
         if (counters.isNotEmpty()) add("counters", JsonObject().also { o -> counters.forEach { (k, v) -> o.addProperty(k, v) } })
     }
 
+    /**
+     * One stack item as an action: `activate` (ability from a permanent), `cast` (a spell cast for
+     * real) or `put` (already on the stack), plus the fields the engine needs. Fields at their default are
+     * left out so the saved JSON stays short.
+     */
     private fun put(item: StackItem): JsonObject = JsonObject().apply {
         addProperty("id", item.id)
         when {
@@ -134,6 +155,8 @@ object ScenarioJson {
         val description = root.get("description")?.asString ?: ""
         val life = mutableMapOf("A" to 20, "B" to 20)
         val board = mutableListOf<BoardCard>()
+        // Any top-level field or action feature the editor cannot write back sets `editable = false`; the scenario
+        // is then kept as text (`raw`) and runs exactly as written, but cannot be edited.
         var editable = root.keySet().all { it in setOf("format", "name", "description", "players", "actions", "options", "expect", "turn", "choices", "forgeCommit") }
         // only what the editor writes back: the active player, and no options other than ours
         if (root.getAsJsonObject("turn")?.keySet()?.any { it != "active" } == true) editable = false
@@ -224,6 +247,7 @@ object ScenarioJson {
         if (!editable) {
             return Situation(name = name, description = description, life = life, raw = json, nextUid = uid)
         }
+        // The stack was built by inserting each action at index 0, so it is already top first.
         // references to other actions use our ids; a card name referring to a stack spell, too
         val fixed = stack.map { item ->
             item.copy(targets = item.targets.map { part ->
@@ -239,6 +263,10 @@ object ScenarioJson {
         return Situation(name = name, description = description, life = life, board = board, stack = fixed, activePlayer = active, nextUid = uid)
     }
 
+    /**
+     * Reads the `targets` of an action. The format allows a flat list (one target per part) or a list of
+     * lists (several targets in a part); both become a list of parts.
+     */
     private fun targetsOf(e: JsonElement?): List<List<String>> {
         if (e == null || !e.isJsonArray) return emptyList()
         val a = e.asJsonArray

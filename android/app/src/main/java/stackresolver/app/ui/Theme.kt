@@ -1,5 +1,10 @@
 package stackresolver.app.ui
 
+// Colours and the Material theme of the app. `Palette` holds every colour of the design canvas by role
+// (so screens say `Palette.Accent`, never a hex number); `StackTheme` wraps the whole UI in a dark
+// Material colour scheme built from it. Used by every file in ui/ (see MainActivity for where
+// StackTheme is applied). There is no light theme yet.
+
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -7,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 
 /** Colours of the "Stack Resolver screens" design canvas (dark only for now). */
 object Palette {
+    // Colours are 0xAARRGGBB numbers: FF = fully opaque, then red, green, blue.
     val Background = Color(0xFF101318)
     val Surface = Color(0xFF191D24)
     val SurfaceHigh = Color(0xFF20262F)
@@ -30,6 +36,7 @@ object Palette {
     val ParchmentLight = Color(0xFFF6F2EA)
     val Ink = Color(0xFF1B1B1B)
 
+    /** The colour of player A (blue) or B (orange), used in badges, life totals and the table. */
     fun player(p: String) = if (p == "A") Color(0xFF6EA8FE) else Color(0xFFF2994A)
 
     /** Pill colours per kind: background, text. */
@@ -55,6 +62,11 @@ object Palette {
     }
 }
 
+/**
+ * Applies the app's colours to everything inside [content]. Material components (buttons, text, sheets)
+ * read their colours from this scheme; our own drawing uses [Palette] directly. `content` is itself
+ * a piece of UI (`@Composable () -> Unit`): the whole app is passed in here, see MainActivity.
+ */
 @Composable
 fun StackTheme(content: @Composable () -> Unit) {
     MaterialTheme(

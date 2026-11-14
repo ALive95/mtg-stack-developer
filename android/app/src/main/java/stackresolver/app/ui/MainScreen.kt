@@ -1,5 +1,14 @@
 package stackresolver.app.ui
 
+// The stack resolver's main screen (reached from the life counter): header with both players' life and
+// the menu, the visual stack (cards that overlap, drag to reorder, swipe to remove), the card search,
+// the step card that says what the last step did, and the bottom bar with Resolve. It also hosts the
+// other views of the same screen (the board editor in BoardView.kt, the animated table in
+// table/TableView.kt) and the sheets (Sheets.kt).
+// The screen holds no state of its own beyond a few visual details: everything real is in AppViewModel
+// (`vm`). It reads `vm.situation` when editing and `vm.resolution` when resolving, and changes things
+// only by calling `vm.` functions. For how to read the Compose code see the primer in CardViews.kt.
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -83,6 +92,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+// PEEK: how much of each card shows above the next one in the overlapping stack; TOP_PAD: space above the first card.
 private val PEEK = 58.dp
 private val TOP_PAD = 16.dp
 
@@ -98,6 +108,11 @@ data class MenuActions(
     val onLife: () -> Unit,
 )
 
+/**
+ * The whole main screen. A `Box` stacks layers: the column (header, banner, the view, bottom bar), then the
+ * sheets, then the Undo bar or the message on top. `statusBarsPadding`/`navigationBarsPadding` keep clear of
+ * the system bars and `imePadding` lifts the layout above the keyboard.
+ */
 @Composable
 fun MainScreen(vm: AppViewModel, menu: MenuActions) {
     Box(Modifier.fillMaxSize().background(Palette.Background)) {
@@ -105,12 +120,14 @@ fun MainScreen(vm: AppViewModel, menu: MenuActions) {
             Header(vm, menu)
             EngineBanner(vm)
             Box(Modifier.weight(1f).fillMaxWidth()) {
+                // `vm.view` decides which view fills the middle; reading it here makes this part redraw when it changes.
                 when (vm.view) {
                     MainView.STACK -> StackArea(vm)
                     MainView.BOARD -> BoardView(vm)
                     MainView.TABLE -> if (vm.resolution != null) stackresolver.app.ui.table.TableView(vm) else StackArea(vm)
                 }
                 val r = vm.resolution
+                // `r?.` is a null-safe call: while editing `r` is null and `step` becomes null too.
                 val step = r?.lastStep
                 // the table shows the step itself, so no step card there
                 if (r != null && step != null && !vm.stepCardClosed && vm.query.isEmpty() && vm.view != MainView.TABLE) {
@@ -125,6 +142,7 @@ fun MainScreen(vm: AppViewModel, menu: MenuActions) {
         }
         Sheets(vm)
         val undo = vm.undo
+        // The Undo offer and a plain message share the same spot; the offer wins. `vm::undoRemove` is a reference to a function, passed like a lambda.
         if (undo != null) UndoBar(undo, onUndo = vm::undoRemove, onTimeout = { vm.dropUndo(undo) })
         else vm.message?.let { Toast(it) { vm.message = null } }
     }
@@ -132,8 +150,10 @@ fun MainScreen(vm: AppViewModel, menu: MenuActions) {
 
 // ---- header -----------------------------------------------------------------------------------------
 
+// The top row: the two players' life (with the running change while resolving), a button to switch view, and the menu.
 @Composable
 private fun Header(vm: AppViewModel, menu: MenuActions) {
+    // whether the drop-down menu is open: local to this composable, so it is not in the view model
     var open by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 14.dp),
@@ -147,6 +167,7 @@ private fun Header(vm: AppViewModel, menu: MenuActions) {
             Row(
                 Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).background(Palette.Surface)
                     .border(1.dp, Palette.Border, RoundedCornerShape(17.dp)).padding(horizontal = 11.dp)
+                    // `semantics` describes the element for screen readers (TalkBack) and for `scripts/device.sh ui`, which reads these descriptions.
                     .semantics { contentDescription = "Player $p, $life life" },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -162,6 +183,7 @@ private fun Header(vm: AppViewModel, menu: MenuActions) {
         }
         Spacer(Modifier.weight(1f))
         // Editing: Stack <-> Board. Resolving: Table -> Stack -> Board -> Table. The label names the next view.
+        // the button shows the name of the view it would switch to
         val next = when {
             vm.resolution == null -> if (vm.view == MainView.BOARD) MainView.STACK else MainView.BOARD
             vm.view == MainView.TABLE -> MainView.STACK
@@ -172,6 +194,7 @@ private fun Header(vm: AppViewModel, menu: MenuActions) {
         Box {
             IconButton(onClick = { open = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Menu", tint = Palette.Text) }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                // a local helper that builds one menu row; it closes the menu and then runs the action
                 val item = @Composable { label: String, action: () -> Unit ->
                     DropdownMenuItem(text = { Text(label) }, onClick = { open = false; action() })
                 }
@@ -190,8 +213,10 @@ private fun Header(vm: AppViewModel, menu: MenuActions) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(Color22))
 }
 
+// the thin divider line colour used under the header and above the bottom bar
 private val Color22 = androidx.compose.ui.graphics.Color(0xFF222833)
 
+/** The small button of the header (the view switch). */
 @Composable
 fun HeaderButton(label: String, onClick: () -> Unit) {
     Box(
@@ -203,6 +228,7 @@ fun HeaderButton(label: String, onClick: () -> Unit) {
     }
 }
 
+// A strip under the header while the engine unpacks and loads (a spinner and the step name), or a red one if it failed.
 @Composable
 private fun EngineBanner(vm: AppViewModel) {
     when (val s = vm.engine) {
@@ -223,6 +249,11 @@ private fun EngineBanner(vm: AppViewModel) {
 
 // ---- the visual stack -------------------------------------------------------------------------------
 
+/**
+ * What the stack view shows. While resolving: the engine's stack, read only (tap for details). While
+ * editing: the entered items (tap to edit, long-press and drag to reorder, swipe sideways to remove), or an
+ * explanation if the stack is empty or the imported scenario cannot be edited.
+ */
 @Composable
 private fun StackArea(vm: AppViewModel) {
     val r = vm.resolution
@@ -253,6 +284,7 @@ private fun StackArea(vm: AppViewModel) {
     }
     VisualStack(
         items = s.stack.map { item ->
+            // "needs input" puts the orange label on the card: a target is missing, or the engine reported a problem about this item
             val missing = stackresolver.app.model.Editing.missingTargets(item, vm.targetSpecs(item)) > 0 || vm.problemsOf(item).isNotEmpty()
             VisualItem(
                 key = "s${item.uid}", card = item.card, kind = item.kind,
@@ -277,6 +309,10 @@ private fun StackArea(vm: AppViewModel) {
 fun targetsText(vm: AppViewModel, targets: List<List<String>>): String =
     targets.flatten().joinToString(", ") { refLabel(vm, it) }
 
+/**
+ * A readable name for a target reference: "Player A", a stack object's card, a board card with its
+ * controller, or (while resolving) a permanent or object of the engine's report. Unknown refs are shown as they are.
+ */
 fun refLabel(vm: AppViewModel, ref: String): String {
     val s = vm.situation
     return when {
@@ -288,6 +324,7 @@ fun refLabel(vm: AppViewModel, ref: String): String {
     }
 }
 
+// An object of the engine's stack as the visual stack draws it; the key includes the position so two equal objects stay distinct.
 private fun objectVisual(vm: AppViewModel, o: StackObject, i: Int) = VisualItem(
     key = "o$i-${o.source}-${o.kind}",
     card = o.name,
@@ -301,6 +338,7 @@ private fun objectVisual(vm: AppViewModel, o: StackObject, i: Int) = VisualItem(
 /** Engine texts carry scenario ids in brackets ("Lightning Bolt [s1] deals 3 damage to B."). */
 fun cleanEngineText(t: String): String = t.replace(Regex("""\s?\[[\w#-]+]"""), "")
 
+// A placeholder card outline with a title and a hint, shown when there is nothing to draw.
 @Composable
 private fun EmptyState(title: String, text: String) {
     Column(
@@ -334,23 +372,33 @@ fun VisualStack(
     onMove: (from: Int, to: Int) -> Unit,
     onSwipeAway: ((Int) -> Unit)? = null,
 ) {
+    // The list arrives top first, but the picture has the bottom object at the top of the screen, so it is reversed:
+    // index `i` below is the position on screen, `topIndex` is the position in the stack (0 = resolves next).
     val vis = items.asReversed()
     val scope = rememberCoroutineScope()
     val n = vis.size
+    // `dp` to pixels, because touch positions are in pixels. LocalDensity is how many pixels one dp is on this screen.
     val peekPx = with(LocalDensity.current) { PEEK.toPx() }
+    // Which card is being dragged (null = none) and how far it has moved vertically (pixels). `remember` keeps
+    // them across redraws; the `by` delegate turns the state objects into plain variables.
     var dragKey by remember { mutableStateOf<String?>(null) }
     var dragDy by remember { mutableFloatStateOf(0f) }
     val last = vis.lastOrNull()
     val lastHeight = if (last != null && (last.kind == "spell" || last.kind == "copy")) SPELL_HEIGHT else ABILITY_HEIGHT
     val total = TOP_PAD + PEEK * (n - 1).coerceAtLeast(0) + lastHeight + 24.dp
+    // BoxWithConstraints tells us the available height (`maxHeight`): a short stack is pushed down (`shift`) so the
+    // top card ends up just above the search bar, a long one scrolls (`verticalScroll`, starting at the bottom).
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewport = maxHeight
         val shift = if (total < viewport) viewport - total else 0.dp
         Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), reverseScrolling = true)) {
         Box(Modifier.fillMaxWidth().height(total + shift)) {
             vis.forEachIndexed { i, item ->
+                // `key` gives each card an identity that follows the item, not the list position, so a card keeps its animation
+                // state (and its swipe offset) when the others move around it.
                 key(item.key) {
                     val dragging = dragKey == item.key
+                    // animateDpAsState: when the target position changes (after a reorder or removal) `y` glides to it instead of jumping.
                     val y by animateDpAsState(shift + TOP_PAD + PEEK * i, label = "stack-y")
                     val topIndex = n - 1 - i
                     // Sideways offset while the card is swiped (pixels). Remembered per card (inside key()),
@@ -358,11 +406,14 @@ fun VisualStack(
                     val swipeX = remember { Animatable(0f) }
                     var cardWidth by remember { mutableFloatStateOf(0f) }
                     // The card fades as it is swiped: 1 at rest, down to 0.2 at a full card width.
+                    // a function, not a value: it is read inside `graphicsLayer { }`, which runs at draw time, so the fade follows the finger without a recomposition
                     val swipeAlpha = { if (cardWidth <= 0f) 1f else (1f - abs(swipeX.value) / cardWidth).coerceIn(0.2f, 1f) }
                     StackCard(
                         item, infoOf(item.card), isTop = i == n - 1,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
+                            // Order of the modifiers below matters. `offset` places the card; `zIndex` sets which card is drawn on top;
+                            // `graphicsLayer { }` moves, scales and fades the drawn card without re-laying it out (cheap, used for drag and swipe).
                             .offset(y = y)
                             .zIndex(if (dragging) 1000f else i.toFloat())
                             .graphicsLayer {
@@ -375,6 +426,8 @@ fun VisualStack(
                                 alpha = swipeAlpha()
                             }
                             .shadow(if (dragging) 24.dp else 8.dp, RoundedCornerShape(14.dp))
+                            // `pointerInput(keys) { ... }` runs a touch-handling coroutine; it restarts when a key changes. Here `detectHorizontalDragGestures`
+                            // reports sideways drags; the lambdas update `swipeX` (an Animatable: a number that can be set at once with snapTo or animated).
                             // Swipe to remove. A horizontal drag starts only once the finger has moved
                             // sideways past the touch slop, so vertical scrolling and the long-press drag
                             // (which needs the finger to stay still first) keep working.
@@ -401,6 +454,8 @@ fun VisualStack(
                                     onDragCancel = { scope.launch { swipeX.animateTo(0f, spring()) } },
                                 )
                             }
+                            // Reorder: `detectDragGesturesAfterLongPress` starts only after a long press, then reports the finger's movement.
+                            // On release the new position is the card's slot after moving by `dragDy`, rounded to the nearest slot.
                             .pointerInput(item.key, i, n, draggable) {
                                 if (!draggable) return@pointerInput
                                 detectDragGesturesAfterLongPress(
@@ -415,6 +470,7 @@ fun VisualStack(
                                     onDragCancel = { dragKey = null; dragDy = 0f },
                                 )
                             }
+                            // a tap opens the item (or, while resolving, the object's details)
                             .clickable(onClickLabel = "Details") { onTap(topIndex) }
                             .semantics {
                                 contentDescription = "${item.title}, ${kindLabel(item.kind).lowercase()} controlled by player ${item.controller}" +
@@ -441,6 +497,7 @@ fun VisualStack(
 
 // ---- the last step ----------------------------------------------------------------------------------
 
+// Used by StepCard here and by the table view to describe a step in words. Returns the lines (text, tone) and an optional note.
 /** Lines describing a step's changes, with a tone: gain, loss or neutral. */
 fun stepLines(vm: AppViewModel, step: Step, previous: List<StackObject>): Pair<List<Pair<String, Int>>, String?> {
     val lines = mutableListOf<Pair<String, Int>>()
@@ -463,6 +520,7 @@ fun stepLines(vm: AppViewModel, step: Step, previous: List<StackObject>): Pair<L
     return lines to notes.joinToString(" ").ifBlank { null }
 }
 
+// The card at the top of the stack view that says what the last step did (life, tokens, cards moving, countered objects).
 @Composable
 private fun StepCard(vm: AppViewModel, step: Step, previous: List<StackObject>, last: Boolean, modifier: Modifier) {
     val (lines, note) = stepLines(vm, step, previous)
@@ -500,6 +558,7 @@ private fun StepCard(vm: AppViewModel, step: Step, previous: List<StackObject>, 
 
 // ---- search -----------------------------------------------------------------------------------------
 
+// The list that slides up over the stack while the search bar has text: one block per matching card.
 @Composable
 private fun SearchResults(vm: AppViewModel, modifier: Modifier) {
     val target = vm.searchTarget
@@ -534,6 +593,7 @@ private fun SearchResults(vm: AppViewModel, modifier: Modifier) {
     }
 }
 
+// One matching card with a button for every option it offers (each spell face, ability, trigger); `vm.add` puts the pick on the stack.
 @Composable
 private fun SearchResult(vm: AppViewModel, name: String, target: SearchTarget) {
     val info = vm.info(name)
@@ -573,6 +633,7 @@ private fun SearchResult(vm: AppViewModel, name: String, target: SearchTarget) {
     }
 }
 
+// One option of a card: a kind pill, the label and its rules text; greyed out (not clickable) when it cannot be added.
 @Composable
 private fun OptionButton(label: String, kind: String, text: String, note: String?, enabled: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
@@ -594,6 +655,7 @@ private fun OptionButton(label: String, kind: String, text: String, note: String
 
 // ---- bottom bar -------------------------------------------------------------------------------------
 
+// The bottom row: the search field while editing; Edit stack / Resolve all while resolving; and the main button (Resolve, Answer, Again).
 @Composable
 private fun BottomBar(vm: AppViewModel) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(Color22))
@@ -627,6 +689,7 @@ private fun BottomBar(vm: AppViewModel) {
     }
 }
 
+// A text field built from BasicTextField (the unstyled one) so it matches the design; `vm::onQuery` is called on every keystroke.
 @Composable
 private fun SearchField(vm: AppViewModel, modifier: Modifier) {
     val shape = RoundedCornerShape(14.dp)
@@ -657,6 +720,7 @@ private fun SearchField(vm: AppViewModel, modifier: Modifier) {
     }
 }
 
+/** The big amber button at the bottom right (Resolve / Answer / Again). */
 @Composable
 fun PrimaryButton(label: String, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
@@ -669,6 +733,7 @@ fun PrimaryButton(label: String, enabled: Boolean = true, modifier: Modifier = M
     }
 }
 
+/** A neutral outlined button (Edit stack, Resolve all, Summary, No). */
 @Composable
 fun SecondaryButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
@@ -683,6 +748,7 @@ fun SecondaryButton(label: String, modifier: Modifier = Modifier, onClick: () ->
 /** "Removed Lightning Bolt · Undo" for about 6 seconds above the bottom bar. */
 @Composable
 private fun UndoBar(offer: UndoOffer, onUndo: () -> Unit, onTimeout: () -> Unit) {
+    // (LaunchedEffect: runs this block once when the bar appears and cancels it if the bar goes away; a new key starts it again)
     // keyed on the offer's id: a second removal restarts the 6 seconds
     androidx.compose.runtime.LaunchedEffect(offer.id) {
         kotlinx.coroutines.delay(6000)
@@ -705,6 +771,7 @@ private fun UndoBar(offer: UndoOffer, onUndo: () -> Unit, onTimeout: () -> Unit)
     }
 }
 
+// A message that disappears by itself after 3.5 s (or when tapped): the LaunchedEffect waits, then clears `vm.message`.
 @Composable
 private fun Toast(text: String, onDone: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(text) {

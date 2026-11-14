@@ -52,6 +52,7 @@ class LifeGameTest {
         assertEquals(LifeGame().rename(1, "  ").players[1].name, "Player 2")
     }
 
+    // every grid cell is covered by exactly one seat: no overlaps, no gaps, for 2 to 6 players
     @Test
     fun layoutCoversTheGridOncePerCell() {
         for (n in 2..6) {
@@ -80,6 +81,7 @@ class LifeGameTest {
         assertTrue(l.seats.filter { it.col == 1 }.all { it.quarterTurns == 3 })
     }
 
+    // saving and loading gives back an equal game (data classes compare by value); "Él" checks non-ASCII names
     @Test
     fun jsonRoundTrip() {
         val g = LifeGame().setup(3, 30).rename(2, "Él").adjust(2, -7).commitAll().copy(link = StackLink(2, 0))

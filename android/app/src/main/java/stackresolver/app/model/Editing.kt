@@ -1,5 +1,11 @@
 package stackresolver.app.model
 
+// Rules for editing stack items: what a new item looks like, default targets, modes, and which
+// permanents or stack objects a target spec accepts. Plain Kotlin (no Android), unit-tested in
+// EditingTest. Used by AppViewModel (when the user picks a search result) and by ui/Sheets.kt (the
+// target chooser). The specs (`StackOption`, `TargetSpec`, `CardInfo`) are Java classes of
+// resolver-core's `CardCatalog`; the engine decides what a card can do, this file only picks defaults.
+
 import stackresolver.core.CardCatalog.CardInfo
 import stackresolver.core.CardCatalog.StackOption
 import stackresolver.core.CardCatalog.TargetSpec
@@ -12,6 +18,9 @@ object Editing {
 
     /** The option of `options` the item was made from. */
     fun optionFor(options: List<StackOption>, item: StackItem): StackOption? = when (item.kind) {
+        // A spell: prefer the same face and alternative cost (flashback ...), then the same face, then any
+        // spell option. A saved stack may name a face or cost the card no longer offers, hence the fallbacks.
+        // Abilities and triggers are matched by kind and 1-based index (the `else` branch).
         "spell" -> options.firstOrNull { it.kind() == "spell" && (item.face == null || it.face() == item.face) && it.alt() == item.alt }
             ?: options.firstOrNull { it.kind() == "spell" && (item.face == null || it.face() == item.face) }
             ?: options.firstOrNull { it.kind() == "spell" }
@@ -42,10 +51,13 @@ object Editing {
         )
     }
 
+    // The controller follows the permanent: you can only activate abilities of permanents you control.
     /** Activates the ability from a permanent on the board (`null`: from outside the game). */
     fun setSource(item: StackItem, permanent: BoardCard?): StackItem =
         item.copy(source = permanent?.id, controller = permanent?.controller ?: item.controller)
 
+    // `rank` scores a mode: 0 = all its targets have a real default, 1 = needs an unspecified placeholder
+    // ("?..."), 2 = some target has no default at all. Lower scores are chosen first.
     private fun defaultModes(option: StackOption, controller: String, below: List<StackItem>): List<Int> {
         val n = option.minModes().coerceAtLeast(1)
         // modes whose targets all have a real default first, then those needing a placeholder, then the rest
@@ -123,6 +135,7 @@ object Editing {
         return item.copy(modes = modes, targets = targets)
     }
 
+    // `item.targets` is one flat list over all chosen modes; each mode owns as many parts as it has target specs.
     /** The item's targets split per chosen mode. */
     private fun chunks(option: StackOption, modes: List<Int>, targets: List<List<String>>): List<List<List<String>>> {
         var i = 0

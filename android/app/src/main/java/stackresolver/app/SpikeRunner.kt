@@ -1,5 +1,9 @@
 package stackresolver.app
 
+// The Phase 2 measurements (unpack the card scripts, load the card database, run the proof-of-concept
+// scenarios and time them), kept as the "Engine check" page in About. Used by ui/Screens.kt
+// (EngineCheckScreen). Everything runs on the engine thread. Not part of the normal use of the app.
+
 import android.content.Context
 import android.os.Build
 import android.util.Log
@@ -11,6 +15,7 @@ import java.util.zip.ZipInputStream
 /** One line of the spike report: a label, a value, and whether it is good news. */
 data class Line(val label: String, val value: String, val ok: Boolean? = null)
 
+/** The outcome of one proof-of-concept scenario: passed, first and warm run time, determinism, and its stack, checks and log. */
 data class ScenarioResult(
     val name: String,
     val passed: Boolean,
@@ -25,6 +30,7 @@ data class ScenarioResult(
 /** Runs the Phase 2 measurements. Everything here runs on the engine thread, never the UI thread. */
 class SpikeRunner(private val context: Context, private val report: (Line) -> Unit) {
 
+    /** Device, Android version, CPU architecture, memory limit and APK size, as report lines. */
     fun deviceInfo(): List<Line> {
         val rt = Runtime.getRuntime()
         val apk = File(context.applicationInfo.sourceDir).length()
@@ -39,6 +45,7 @@ class SpikeRunner(private val context: Context, private val report: (Line) -> Un
 
     /** Unpacks assets/forge-res.zip into the app's files folder once per installed build. */
     fun unpackResources(): File {
+        // (the marker file name carries the install time; a marker from an older install does not match, so the unzip repeats)
         // changes on every (re)install, so a new build with new card scripts unpacks again
         val installed = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
         val dir = File(context.filesDir, "forge-res")
@@ -72,6 +79,7 @@ class SpikeRunner(private val context: Context, private val report: (Line) -> Un
         return dir
     }
 
+    /** Loads the Forge card database (`lazy`: card scripts are parsed on first use, much faster at start) and reports the timings. */
     fun loadForge(resDir: File, lazy: Boolean) {
         if (ForgeBootstrap.isInitialized()) {
             report(Line("Load card database", "already loaded (restart the app to measure again)"))
@@ -87,6 +95,7 @@ class SpikeRunner(private val context: Context, private val report: (Line) -> Un
         report(heap())
     }
 
+    /** Runs every proof-of-concept scenario twice (first and warm), and one of them 20 times to check the result never changes. */
     fun runScenarios(): List<ScenarioResult> {
         val results = mutableListOf<ScenarioResult>()
         for (name in PocScenarios.names()) {
@@ -118,15 +127,19 @@ class SpikeRunner(private val context: Context, private val report: (Line) -> Un
         return results
     }
 
+    /** Java heap in use (the memory the engine and app objects occupy). */
     private fun heap(): Line {
         val rt = Runtime.getRuntime()
         return Line("Heap used", "${(rt.totalMemory() - rt.freeMemory()) / MB} MB of ${rt.maxMemory() / MB} MB")
     }
 
+    // total size of a folder tree, in bytes
     private fun dirSize(f: File): Long = if (f.isFile) f.length() else (f.listFiles()?.sumOf { dirSize(it) } ?: 0L)
 
+    // milliseconds since `t0` (a System.nanoTime reading)
     private fun ms(t0: Long) = (System.nanoTime() - t0) / 1_000_000
 
+    // constants and helpers shared by all instances (Kotlin has no `static`)
     companion object {
         const val MB = 1024L * 1024L
         const val TAG = "StackSpike"

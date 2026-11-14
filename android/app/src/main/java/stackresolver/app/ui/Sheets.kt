@@ -1,5 +1,15 @@
 package stackresolver.app.ui
 
+// The bottom sheets of the main screen and the buttons they share. A sheet slides up over the stack:
+//   ItemSheet      edit one stack item (controller, modes, X, targets, ...)
+//   ObjectSheet    look at an engine stack object while resolving (read only)
+//   QuestionSheet  answer a decision the engine asked for
+//   FailureSheet   the engine's problems, each linking to the item to fix
+//   SummarySheet   the totals, assumptions, warnings and log after the last step
+// `Sheets(vm)` picks the one to show from fields of the view model; MainScreen calls it. Nothing here
+// decides a rule: the options come from the engine's card info (`vm.option`, `vm.targetSpecs`) and the
+// engine has the last word on whether a choice is legal. For how to read the Compose code see CardViews.kt.
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,6 +54,8 @@ import stackresolver.app.AppViewModel
 import stackresolver.app.model.Question
 import stackresolver.app.model.StackItem
 
+// `when` without a subject picks the first branch whose condition is true, so the order here is the priority:
+// a question beats a failure, which beats the summary, then the item, board card and object sheets.
 /** Every bottom sheet of the main screen; at most one is open. */
 @Composable
 fun Sheets(vm: AppViewModel) {
@@ -52,6 +64,8 @@ fun Sheets(vm: AppViewModel) {
         r != null && r.asking && r.result.question != null -> QuestionSheet(vm, r.result.question)
         vm.showFailure && vm.failure != null -> FailureSheet(vm)
         vm.showSummary && r != null -> SummarySheet(vm)
+        // `vm.selected!!` is safe here (just checked); if the item vanished (removed elsewhere) the sheet closes itself
+        // with a LaunchedEffect, which runs once after this composition and clears the selection.
         vm.selected != null -> {
             val item = vm.situation.item(vm.selected!!)
             if (item != null) ItemSheet(vm, item) else LaunchedEffect(Unit) { vm.selected = null }
@@ -61,9 +75,15 @@ fun Sheets(vm: AppViewModel) {
     }
 }
 
+/**
+ * A modal bottom sheet with a title. [onClose] is called when the user swipes it away or taps outside; pass
+ * `null` for a sheet that cannot be dismissed (the sheet then refuses the "hidden" state). [content] is a
+ * `ColumnScope` lambda: it is written as if inside a Column, which this function provides (scrollable).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Sheet(title: String, onClose: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
+    // `skipPartiallyExpanded`: open straight to full height. `confirmValueChange` can veto a state change (here: hiding).
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { onClose != null || it != androidx.compose.material3.SheetValue.Hidden })
     ModalBottomSheet(
         onDismissRequest = { onClose?.invoke() },
@@ -84,6 +104,13 @@ fun Sheet(title: String, onClose: (() -> Unit)?, content: @Composable ColumnScop
 
 // ---- a stack item being edited ----------------------------------------------------------------------
 
+/**
+ * The sheet of one stack item. It shows only the sections the card's option offers: who controls it,
+ * where it is activated from, cast now or already cast, modes, X, kicker, targets per targeting part
+ * and the paid objects the engine asks for. Every tap calls a `vm.set...` function, which edits the
+ * situation; the sheet redraws from the new situation. `@OptIn(ExperimentalLayoutApi::class)` is
+ * needed because FlowRow (chips that wrap onto several lines) is still marked experimental.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ItemSheet(vm: AppViewModel, item: StackItem) {
@@ -104,6 +131,7 @@ private fun ItemSheet(vm: AppViewModel, item: StackItem) {
             }
         }
 
+        // Permanents on the board with this card's name: an ability may be activated from one of them (costs paid now).
         val sources = s.permanents.filter { it.card == item.card }
         if (item.kind == "ability" && sources.isNotEmpty()) {
             SectionLabel("Activated from")
@@ -155,6 +183,8 @@ private fun ItemSheet(vm: AppViewModel, item: StackItem) {
             }
         }
 
+        // One block per targeting part: the engine's TargetSpec says what may be chosen (players, permanents, cards in
+        // other zones, objects on the stack, "does not matter"). We only list candidates; the engine checks them when it runs.
         val specs = vm.targetSpecs(item)
         specs.forEachIndexed { part, spec ->
             val chosen = item.targets.getOrNull(part) ?: emptyList()
@@ -191,6 +221,7 @@ private fun ItemSheet(vm: AppViewModel, item: StackItem) {
                 modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Palette.DangerBg).padding(10.dp))
         }
         // paid objects the effect looks at (Fling: the sacrificed creature): asked by the engine, kept once named
+        // the engine reports a missing cost object as a problem at `...costs.<kind>`; once named it stays in item.costs
         val costKinds = (problems.mapNotNull { it.costKind } + item.costs.keys).distinct()
         for (kind in costKinds) {
             SectionLabel("Paid with ($kind): pick it on player ${item.controller}'s board")
@@ -214,6 +245,7 @@ private fun ItemSheet(vm: AppViewModel, item: StackItem) {
     }
 }
 
+/** One of two or three mutually exclusive buttons in a row (controller A/B, already cast / cast now); [on] marks the chosen one. */
 @Composable
 fun Segment(label: String, on: Boolean, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
@@ -226,6 +258,7 @@ fun Segment(label: String, on: Boolean, color: Color, modifier: Modifier = Modif
     }
 }
 
+/** A number with minus and plus buttons (X, counters, damage). `onChange` is called with the new value; it never goes below [min]. */
 @Composable
 fun Stepper(value: Int, onChange: (Int) -> Unit, min: Int = 0, label: String? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -236,6 +269,7 @@ fun Stepper(value: Int, onChange: (Int) -> Unit, min: Int = 0, label: String? = 
     }
 }
 
+// a square button of the stepper
 @Composable
 private fun StepButton(label: String, onClick: () -> Unit) {
     Box(
@@ -245,6 +279,7 @@ private fun StepButton(label: String, onClick: () -> Unit) {
     ) { Text(label, fontSize = 20.sp, color = Palette.Text) }
 }
 
+/** The main (amber) button; a grey, inert one when [enabled] is false. */
 @Composable
 fun AccentButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
@@ -254,6 +289,7 @@ fun AccentButton(label: String, modifier: Modifier = Modifier, enabled: Boolean 
     ) { Text(label, color = if (enabled) Palette.OnAccent else Palette.Faint, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
 }
 
+/** The red-tinted button for a destructive action (remove). */
 @Composable
 fun DangerButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
@@ -265,6 +301,7 @@ fun DangerButton(label: String, modifier: Modifier = Modifier, onClick: () -> Un
 
 // ---- an engine object while resolving ---------------------------------------------------------------
 
+/** Read-only sheet for an object of the engine's stack while resolving: its text, targets and card data. */
 @Composable
 private fun ObjectSheet(vm: AppViewModel, index: Int) {
     val o = vm.resolution?.stack?.getOrNull(index)
@@ -294,6 +331,12 @@ private fun ObjectSheet(vm: AppViewModel, index: Int) {
 
 // ---- a question during resolution -------------------------------------------------------------------
 
+/**
+ * Shows the engine's question and collects the answer in the form the question needs: yes/no buttons, an
+ * ordering with up/down arrows, one choice, or several (min..max). Answering calls `vm.answer`, which adds
+ * the answer to the scenario's `choices` and runs the engine again. "Let the engine decide" sends the magic
+ * answer `default`; "Change the previous answer" calls `vm.undoAnswer`.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QuestionSheet(vm: AppViewModel, q: Question) {
@@ -303,6 +346,7 @@ private fun QuestionSheet(vm: AppViewModel, q: Question) {
             Text(listOfNotNull("Player ${q.player}", q.source?.let { cleanEngineText(it) }).joinToString(" · "), fontSize = 13.sp, color = Palette.Muted)
         }
         Text(cleanEngineText(q.prompt), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Palette.Text)
+        // shows an option's label, falling back to its raw value
         val labelOf = { v: String -> cleanEngineText(q.options.firstOrNull { it.value == v }?.label ?: v) }
         when {
             q.yesNo -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -310,6 +354,7 @@ private fun QuestionSheet(vm: AppViewModel, q: Question) {
                 SecondaryButton(labelOf("no").replaceFirstChar { it.uppercase() }, Modifier.weight(1f)) { if (!vm.busy) vm.answer(listOf("no")) }
             }
             q.order -> {
+                // `remember(q)`: the working order restarts if a different question is shown. Starts from the engine's own default order.
                 var order by remember(q) { mutableStateOf(q.default.ifEmpty { q.options.map { it.value } }) }
                 SectionLabel("First on the stack at the top of this list; the last one ends on top of the stack and resolves first")
                 order.forEachIndexed { i, v ->
@@ -359,6 +404,7 @@ private fun QuestionSheet(vm: AppViewModel, q: Question) {
 
 // ---- problems ---------------------------------------------------------------------------------------
 
+/** Lists why the stack could not be resolved as entered; a problem about a stack item is a button that opens that item's sheet. */
 @Composable
 private fun FailureSheet(vm: AppViewModel) {
     val f = vm.failure ?: return
@@ -389,6 +435,7 @@ private fun FailureSheet(vm: AppViewModel) {
 
 // ---- the final summary ------------------------------------------------------------------------------
 
+/** The end-of-resolution report: totals, the steps in words, assumptions, warnings, the engine's own choices and the log. */
 @Composable
 private fun SummarySheet(vm: AppViewModel) {
     val r = vm.resolution ?: return
@@ -420,6 +467,7 @@ private fun SummarySheet(vm: AppViewModel) {
             SectionLabel("Chosen by the engine")
             res.aiDecisions.forEach { Text("• ${cleanEngineText(it)}", fontSize = 13.sp, color = Palette.TextSoft) }
         }
+        // local to this sheet: whether the game log is unfolded
         var log by remember { mutableStateOf(false) }
         Text(if (log) "Hide the game log" else "Show the game log", color = Palette.Info, fontSize = 14.sp,
             modifier = Modifier.clickable { log = !log }.padding(vertical = 4.dp))
@@ -428,6 +476,7 @@ private fun SummarySheet(vm: AppViewModel) {
     }
 }
 
+// A bullet line of the summary: tone > 0 green (gain), < 0 red (loss), 0 neutral.
 @Composable
 private fun Line(text: String, tone: Int) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

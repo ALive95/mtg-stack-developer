@@ -80,6 +80,8 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /** Size of a permanent on the table. */
+// Sizes in dp (density-independent pixels); the tuning numbers of the animation (BEAT_MS, the fractions like 0.45 and 0.35
+// inside the composables) are cosmetic and can be changed freely: no rule depends on them.
 private val PERM_W = 50.dp
 private val PERM_H = 70.dp
 
@@ -88,6 +90,7 @@ private val TOP_W = 110.dp
 private val TOP_H = 154.dp
 
 /** Length of each beat at normal speed (resolving object, what it did, what appeared). */
+// How long each beat takes at normal speed, in ms; the speed setting multiplies these (see AnimationSpeed).
 private val BEAT_MS = listOf(1100, 1000, 700)
 
 /**
@@ -97,6 +100,7 @@ private val BEAT_MS = listOf(1100, 1000, 700)
 private class Playing(val index: Int, val anim: StepAnimation, val beat: Int, val progress: Float) {
     /** Progress of the beat an effect belongs to: 1 if finished, 0 if not started. */
     fun progressOf(e: Effect): Float {
+        // `===` compares object identity: the same Effect instance, not an equal one.
         val b = anim.beats.indexOfFirst { beat -> beat.any { it === e } }
         return when {
             b < beat -> 1f
@@ -105,21 +109,33 @@ private class Playing(val index: Int, val anim: StepAnimation, val beat: Int, va
         }
     }
 
+    // `reified` lets the function ask "is it a T?" at run time (`filterIsInstance<T>`): call it as `find<Effect.Dies> { ... }`
+        // to get the first effect of that kind that matches, or null.
     inline fun <reified T : Effect> find(predicate: (T) -> Boolean): T? = anim.effects.filterIsInstance<T>().firstOrNull(predicate)
 }
 
 /** The table view of a resolution (only shown while resolving). */
 @Composable
 fun TableView(vm: AppViewModel) {
+    // `?: return` leaves the function if there is no resolution (the table only makes sense while resolving).
     val r = vm.resolution ?: return
     val density = LocalDensity.current
     // Where everything is, in this view's coordinates: "perm:<id>", "gy:A", "exile:B", "life:A", "stack:0", ...
+    // The "places" map is how the overlay knows where to fly things: every card, pile and life number reports its
+    // rectangle here (through `register` below) after it has been laid out. It is a state map, so the overlay redraws when one moves.
     val places = remember { mutableStateMapOf<String, Rect>() }
+    // top-left corner of this view in the window, subtracted from every reported rectangle so positions are relative to the table
     var origin by remember { mutableStateOf(Offset.Zero) }
+    // The step being played right now (null between steps). Replacing it with a new Playing every frame is what redraws the table.
     var playing by remember { mutableStateOf<Playing?>(null) }
 
     // Plays the steps the table has not shown yet, one after the other ("Resolve all" plays them all).
     // Restarts when a new step is shown or Skip is pressed; tableShown remembers what was played.
+    // The animation clock. LaunchedEffect starts this coroutine when the view appears and restarts it when any key changes:
+        // a new result, one more step shown (Resolve was pressed) or the speed changed. For each unplayed step and each of its beats it
+        // runs an Animatable from 0 to 1 over the beat's time (`animateTo`'s trailing lambda is called on every frame; it publishes
+        // the progress in `playing`). `vm.tableShown` counts the steps already played, so a press of "Resolve all" plays the
+        // steps one after the other and "Skip" just sets it to `r.shown`. With animations off nothing is played.
     LaunchedEffect(r.result, r.shown, vm.animationSpeed) {
         while (vm.tableShown < r.shown) {
             val i = vm.tableShown
@@ -149,6 +165,8 @@ fun TableView(vm: AppViewModel) {
     val stack: List<StackObject> = if (play != null) stackBefore(r, play.index) else r.stack
     val names = vm.tableNames()
 
+    // A modifier a card adds to itself to say "I am `key`": `onGloballyPositioned` is called after layout with the element's
+        // coordinates; `boundsInRoot` is its rectangle in the window.
     fun register(key: String): Modifier = Modifier.onGloballyPositioned { c: LayoutCoordinates ->
         val b = c.boundsInRoot()
         places[key] = b.translate(-origin)
@@ -164,6 +182,7 @@ fun TableView(vm: AppViewModel) {
             Middle(vm, r, stack, play, register = ::register, modifier = Modifier.weight(1.05f))
             Seat(vm, "A", names.getValue("A"), board, play, top = false, register = ::register, modifier = Modifier.weight(1f))
         }
+        // The overlay is drawn over the whole table (flying cards, particles, floating numbers).
         if (play != null) Overlay(vm, play, places, stack, density.density)
     }
 }
@@ -185,8 +204,10 @@ private fun Seat(
 ) {
     val pb = board?.players?.get(p)
     // the permanents, plus places for those about to enter (invisible until they pop in)
+    // permanents that will appear during this step get an invisible slot already (see StepAnimation.entering)
     val entering = play?.anim?.entering?.get(p) ?: emptyList()
     val perms = (pb?.battlefield ?: emptyList()) + entering
+    // the name / life / piles row: above the permanents for the top player (B), below them for the bottom player (A)
     val header = @Composable {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -259,6 +280,8 @@ private fun Pile(label: String, count: Int, modifier: Modifier) {
 /** One permanent: its card, tapped sideways, with P/T, damage and counters; animated by the step's effects. */
 @Composable
 private fun PermanentView(vm: AppViewModel, p: String, perm: Permanent, entering: Boolean, play: Playing?, modifier: Modifier) {
+    // The look of this permanent at this instant: each effect that concerns it changes some of these (fade, grow, shake sideways
+        // `dx`, move `dy`, red `flash`); `t` is that effect's progress from 0 to 1. They are applied in `graphicsLayer` below.
     var alpha = 1f
     var scale = 1f
     var dx = 0f
@@ -301,12 +324,14 @@ private fun PermanentView(vm: AppViewModel, p: String, perm: Permanent, entering
             scale = overshoot(t); alpha = if (t <= 0f) 0f else 1f
         }
     }
+    // a short pulse of the counter badge when counters change
     val counters = play?.find<Effect.Counters> { it.id == perm.id }
     val bump = if (counters != null) 1f + 0.35f * sin(play!!.progressOf(counters) * PI.toFloat()) else 1f
     val label = "${perm.name}" + (if (perm.power != null) " ${perm.power}/${perm.toughness}" else "") +
         (if (perm.tapped) ", tapped" else "") + (if (perm.damage > 0) ", ${perm.damage} damage" else "")
     Box(
         modifier.size(if (perm.tapped) PERM_H else PERM_W, if (perm.tapped) PERM_W else PERM_H)
+            // graphicsLayer draws the element with these changes without re-laying it out; `this.alpha` is the layer's property, `alpha` the variable above
             .graphicsLayer { this.alpha = alpha; scaleX = scale; scaleY = scale; translationX = dx; translationY = dy }
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -339,6 +364,7 @@ private fun PermanentView(vm: AppViewModel, p: String, perm: Permanent, entering
 private fun overshoot(t: Float): Float {
     if (t <= 0f) return 0f
     if (t >= 1f) return 1f
+    // The easing "easeOutBack": rises to 1 with a small overshoot past it, which makes the pop-in feel springy.
     val s = 1.70158f
     val u = t - 1f
     return 1f + (s + 1f) * u * u * u + s * u * u
@@ -354,6 +380,7 @@ private fun Middle(vm: AppViewModel, r: Resolution, stack: List<StackObject>, pl
         val top = stack.firstOrNull()
         Box(Modifier.size(TOP_W, TOP_H), contentAlignment = Alignment.Center) {
             if (top != null) {
+                // beat 1 always starts with the Resolve effect of the top object (`as?` gives null if it is not one)
                 val resolve = play?.anim?.beats?.firstOrNull()?.firstOrNull() as? Effect.Resolve
                 val t = if (resolve != null) play!!.progressOf(resolve) else 0f
                 // first 45%: lifted and glowing (or slashed and shaken); then the card leaves (overlay)
@@ -411,6 +438,7 @@ private fun Middle(vm: AppViewModel, r: Resolution, stack: List<StackObject>, pl
     }
 }
 
+// a small text button (Skip, Speed)
 @Composable
 private fun SmallButton(label: String, onClick: () -> Unit) {
     Text(label, Modifier.clip(RoundedCornerShape(8.dp)).background(Palette.SurfaceHigh).border(1.dp, Palette.BorderStrong, RoundedCornerShape(8.dp))
@@ -430,6 +458,7 @@ private fun MiniCard(vm: AppViewModel, o: StackObject) {
     }
 }
 
+// the stand-in picture of a card (or of an ability or trigger): a frame in the card's colour with its name and text
 @Composable
 private fun FrameWithName(vm: AppViewModel, o: StackObject) {
     Column(Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp)).background(Palette.frame(vm.info(o.name)?.colors())).padding(6.dp),
@@ -443,6 +472,7 @@ private fun FrameWithName(vm: AppViewModel, o: StackObject) {
 /** The red slash across a countered card, drawn up to [t] (0..1) of its length. */
 @Composable
 private fun Slash(t: Float) {
+    // Canvas gives a drawing scope (`drawLine`, `drawRect`, ...) in pixels, which is why `toPx()` converts dp.
     Canvas(Modifier.fillMaxSize()) {
         val a = Offset(size.width * 0.1f, size.height * 0.15f)
         val b = Offset(size.width * 0.9f, size.height * 0.85f)
@@ -459,6 +489,8 @@ private fun Slash(t: Float) {
  */
 @Composable
 private fun Overlay(vm: AppViewModel, play: Playing, places: Map<String, Rect>, stack: List<StackObject>, density: Float) {
+    // For each effect of the step: skip it if it has not started (t <= 0) or has finished (t >= 1), otherwise draw its moving part.
+            // `continue` inside `when` is allowed in Kotlin; a missing place (an element not laid out yet) also skips the effect.
     Box(Modifier.fillMaxSize().zIndex(10f)) {
         for (e in play.anim.effects) {
             val t = play.progressOf(e)
@@ -522,12 +554,14 @@ private fun target(places: Map<String, Rect>, zone: ZoneRef, id: String?): Rect?
 @Composable
 private fun Flyer(vm: AppViewModel, o: StackObject?, from: Rect, to: Rect, q: Float, fade: Boolean) {
     val e = q * q * (3 - 2 * q) // ease in-out
+    // `e` above is the smoothstep curve 3q^2 - 2q^3: a slow start and a slow stop
     // Always card-shaped (height = 1.4 × width), even when it starts from a flat strip of the stack list.
     val startW = if (from.height >= from.width) from.width else from.height * 1.6f
     val w = startW + (to.width.coerceAtLeast(to.height * 0.7f) - startW) * e
     val h = w * 1.4f
     val cx = from.center.x + (to.center.x - from.center.x) * e
     val cy = from.center.y + (to.center.y - from.center.y) * e
+    // positions are in pixels (from the places map); `with(density) { w.toDp() }` converts to dp for `size`
     val density = LocalDensity.current
     Box(
         Modifier.offset { IntOffset((cx - w / 2).roundToInt(), (cy - h / 2).roundToInt()) }
@@ -563,6 +597,8 @@ private fun Ghost(from: Rect, to: Rect, q: Float, density: Float) {
 @Composable
 private fun Particles(r: Rect, q: Float, seed: Int, color: Color, up: Boolean) {
     Canvas(Modifier.fillMaxSize()) {
+        // A random generator with a fixed seed gives the same "random" numbers every frame, so the particles of one card follow
+                // one consistent path as `q` grows, instead of jumping.
         val rnd = Random(seed)
         val n = if (up) 22 else 30
         repeat(n) {

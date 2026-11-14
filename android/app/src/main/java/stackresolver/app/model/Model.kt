@@ -3,10 +3,16 @@ package stackresolver.app.model
 // The situation the user is building: the stack (top first) and the optional board around it.
 // Plain Kotlin, no Android classes, so it is tested on the JVM against the real engine
 // (see android/app/src/test).
+//
+// Used by: AppViewModel (holds the current Situation), ScenarioJson (turns it into scenario JSON),
+// Editing (rules for new items and targets) and every screen in ui/ (they only read it).
+// Everything here is immutable: an "edit" builds a new Situation with `copy(...)` and the view model
+// swaps it in, which is what makes the screen update (see docs/guide/04-android-and-compose.md).
 
 /** Player ids, in order. The format allows exactly two for now. */
 val PLAYERS = listOf("A", "B")
 
+/** The other player of the two: "A" gives "B" and anything else gives "A". */
 fun other(player: String) = if (player == "A") "B" else "A"
 
 /**
@@ -48,6 +54,7 @@ data class StackItem(
     /** How other stack objects refer to it. */
     val ref: String get() = "@$id"
 
+    /** True for a spell (as opposed to an ability, a trigger or a copy). */
     val isSpell: Boolean get() = kind == "spell"
 }
 
@@ -69,8 +76,10 @@ data class BoardCard(
     val damage: Int = 0,
     val zone: String = "battlefield",
 ) {
+    /** Number of +1/+1 counters (0 if none); shown on the card as a power/toughness bonus. */
     val plusCounters: Int get() = counters["+1/+1"] ?: 0
 
+    /** True if the card is a permanent (zone "battlefield"), false in a hand, graveyard or exile. */
     val onBattlefield: Boolean get() = zone == "battlefield"
 }
 
@@ -89,12 +98,16 @@ data class Situation(
     val raw: String? = null,
     val nextUid: Long = 1,
 ) {
+    /** True if the editor can show and change this situation (see `raw`). */
     val editable: Boolean get() = raw == null
 
+    /** Nothing entered at all: no stack, no board, no imported scenario. */
     val isEmpty: Boolean get() = stack.isEmpty() && board.isEmpty() && raw == null
 
+    /** The stack item with this uid, or `null`. */
     fun item(uid: Long): StackItem? = stack.firstOrNull { it.uid == uid }
 
+    /** The board card with this id ("b1", ...), or `null`. */
     fun boardCard(id: String): BoardCard? = board.firstOrNull { it.id == id }
 
     /** Items below `uid` on the stack (they were there first, so they can be its targets). */
@@ -105,10 +118,13 @@ data class Situation(
 
     /** Puts a new item on top of the stack. */
     fun push(make: (uid: Long) -> StackItem): Situation {
+        // `make` receives the next free uid, so the caller never has to count uids itself.
+        // The stack list is top first, so the new item goes at the front.
         val item = make(nextUid)
         return copy(stack = listOf(item) + stack, nextUid = nextUid + 1)
     }
 
+    /** Replaces one item by `change(item)`; everything else stays as it is. */
     fun update(uid: Long, change: (StackItem) -> StackItem): Situation =
         copy(stack = stack.map { if (it.uid == uid) change(it) else it })
 
@@ -135,6 +151,10 @@ data class Situation(
         return copy(stack = fixed)
     }
 
+    /**
+     * Adds a card to a player's zone and gives it the first free id "b1", "b2", ... (ids are what
+     * targets and abilities refer to, so they must be unique and are never renumbered).
+     */
     fun addBoardCard(card: String, owner: String, zone: String = "battlefield"): Situation {
         var n = 1
         val ids = board.map { it.id }.toSet()
@@ -145,9 +165,14 @@ data class Situation(
     /** Permanents (cards on the battlefield) only. */
     val permanents: List<BoardCard> get() = board.filter { it.onBattlefield }
 
+    /** Replaces one board card by `change(card)`. */
     fun updateBoard(id: String, change: (BoardCard) -> BoardCard): Situation =
         copy(board = board.map { if (it.id == id) change(it) else it })
 
+    /**
+     * Removes a card from the board and cleans up what pointed at it: targets, paid costs and the
+     * "activated from" source of stack items.
+     */
     fun removeBoardCard(id: String): Situation =
         copy(
             board = board.filter { it.id != id },
@@ -159,8 +184,11 @@ data class Situation(
             },
         )
 
+    /** The same situation with this player's life total set. */
     fun withLife(player: String, value: Int): Situation = copy(life = life + (player to value))
 }
 
+// An extension function on StackItem (see guide chapter 01): drops `ref` from every target list,
+// returning the same object when it was not a target.
 private fun StackItem.withoutTarget(ref: String): StackItem =
     if (targets.none { ref in it }) this else copy(targets = targets.map { part -> part.filter { it != ref } })

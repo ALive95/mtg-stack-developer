@@ -56,9 +56,11 @@ data class LifeGame(
     fun adjust(seat: Int, delta: Int): LifeGame {
         if (seat !in players.indices || delta == 0) return this
         val p = players[seat]
+        // `coerceIn` clamps the total into [MIN_LIFE, MAX_LIFE]; `applied` is what really changed after clamping.
         val life = (p.life + delta).coerceIn(MIN_LIFE, MAX_LIFE)
         val applied = life - p.life
         if (applied == 0) return this
+        // `run` is the running total of this burst of taps; it cancels out (+3 then -3) when it returns to zero.
         val run = (pending[seat] ?: 0) + applied
         return copy(
             players = players.mapIndexed { i, q -> if (i == seat) q.copy(life = life) else q },
@@ -70,11 +72,13 @@ data class LifeGame(
     fun commit(seat: Int): LifeGame {
         val d = pending[seat] ?: return this
         return copy(
+            // `takeLast` drops the oldest entries beyond MAX_HISTORY.
             history = (history + LifeEvent(seat, d, players[seat].life)).takeLast(MAX_HISTORY),
             pending = pending - seat,
         )
     }
 
+    // `fold` starts from this game and applies `commit` once per seat that has a running total.
     /** Commits every running total (before a new game, or before saving to the stack). */
     fun commitAll(): LifeGame = pending.keys.fold(this) { g, seat -> g.commit(seat) }
 
@@ -135,6 +139,8 @@ data class LifeGame(
         val o = JsonObject()
         o.addProperty("format", "stack-life/1")
         o.addProperty("startingLife", startingLife)
+        // `apply { }` runs a block on the new object (inside it, `add` means this JsonArray's `add`); the file is
+        // hand-built JSON (format "stack-life/1") rather than reflection, so it stays readable and stable.
         o.add("players", JsonArray().apply {
             for (p in players) add(JsonObject().apply {
                 addProperty("name", p.name); addProperty("life", p.life); addProperty("color", p.color)
@@ -148,12 +154,14 @@ data class LifeGame(
     }
 
     companion object {
+        // Limits of the setup screen: players at the table, and how far a life total may go (it can go negative).
         const val MIN_PLAYERS = 2
         const val MAX_PLAYERS = 6
         /** Number of player colours in the UI's palette. */
         const val COLORS = 6
         const val MIN_LIFE = -999
         const val MAX_LIFE = 9999
+        // The history keeps the last 500 changes so the saved file stays small.
         private const val MAX_HISTORY = 500
 
         /** "Player 1" … "Player n", all at [life], colours in order. */
@@ -166,6 +174,7 @@ data class LifeGame(
         fun fromJson(text: String): LifeGame {
             val o = JsonParser.parseString(text).asJsonObject
             require(o.get("format")?.asString == "stack-life/1") { "not a life counter file" }
+            // `.mod(COLORS)` (always non-negative) keeps a damaged colour index inside the palette.
             val players = o.getAsJsonArray("players").map { e ->
                 val p = e.asJsonObject
                 LifePlayer(p.get("name").asString, p.get("life").asInt, p.get("color").asInt.mod(COLORS))
@@ -194,6 +203,7 @@ data class LifeGame(
         fun seatLayout(n: Int): SeatLayout {
             require(n in MIN_PLAYERS..MAX_PLAYERS) { "2 to 6 players" }
             if (n == 2) return SeatLayout(2, 1, listOf(Seat(1, 0, 1, 0), Seat(0, 0, 1, 2)))
+            // Seats are numbered clockwise as seen from above; rows count from the top, `col` from the left.
             val bottom = n % 2 == 1          // odd: one panel across the bottom
             val perColumn = n / 2
             val rows = perColumn + if (bottom) 1 else 0

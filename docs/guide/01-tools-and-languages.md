@@ -434,7 +434,7 @@ Because an overlay file is a full copy, an upgrade of Forge could make it stale 
 noticing. So `forge-engine/overlay/upstream.sha256` records the SHA-256 of each original file at
 the moment we copied it, and the Gradle task `checkOverlayUpstream` fails the build if the
 original in the submodule has changed. Then you re-apply the patch to the new original and
-update the hash. The procedure is in `forge-engine/OVERLAY.md`, and chapter 07 will turn it into a
+update the hash. The procedure is in `forge-engine/OVERLAY.md`, and chapter 07 turns it into a
 recipe.
 
 ## 6. Building and testing

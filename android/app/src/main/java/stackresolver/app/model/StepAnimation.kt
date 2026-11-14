@@ -13,6 +13,7 @@ data class ZoneRef(val player: String?, val zone: String) {
     companion object {
         /** "A's battlefield" → (A, battlefield); "stack" → (null, stack). */
         fun parse(text: String): ZoneRef {
+            // The engine writes a player's zone as "A's graveyard"; the Regex captures player and zone (a bare "stack" has no owner).
             val m = Regex("""^(\w+)'s (\w+)$""").find(text.trim())
             return if (m != null) ZoneRef(m.groupValues[1], m.groupValues[2]) else ZoneRef(null, text.trim())
         }
@@ -84,6 +85,8 @@ data class StepAnimation(val beats: List<List<Effect>>, val entering: Map<String
             val moved = step.changes.moved
 
             // Beat 1: the object that resolved. Its card's move away from the stack (if any) says where it went.
+            // `moved` lists cards that changed zone. The resolving card's own entry (stack to somewhere) is matched by
+            // its id; `it.id != null` skips moves that carry no scenario id.
             val ownMove = moved.firstOrNull { it.from == "stack" && it.id != null && it.id == step.source }
             val resolve = Effect.Resolve(
                 name = step.name, source = step.source, kind = top?.kind ?: "spell", controller = top?.controller ?: "A",
@@ -94,8 +97,10 @@ data class StepAnimation(val beats: List<List<Effect>>, val entering: Map<String
             val second = mutableListOf<Effect>()
             val third = mutableListOf<Effect>()
             val rest = stackBefore.drop(1)
+            // Positions in `rest` already matched to an effect, so two objects with the same name are not matched twice.
             val usedStack = HashSet<Int>()
             for (m in moved) {
+                // `===` is reference identity: skip exactly the entry already used for beat 1.
                 if (m === ownMove) continue
                 val from = ZoneRef.parse(m.from)
                 val to = ZoneRef.parse(m.to)
@@ -113,6 +118,7 @@ data class StepAnimation(val beats: List<List<Effect>>, val entering: Map<String
                             "graveyard" -> if (perm?.power != null) Effect.Dies(m.id, m.name, player, to) else Effect.Destroyed(m.id, m.name, player, to)
                             "exile" -> Effect.Exiled(m.id, m.name, player, to)
                             "hand", "library" -> Effect.Bounced(m.id, m.name, player, to)
+                            // a move we do not animate (battlefield to the stack, for example): skip it; `continue` works inside `when` here
                             else -> continue
                         }
                     }
@@ -122,6 +128,7 @@ data class StepAnimation(val beats: List<List<Effect>>, val entering: Map<String
             // Abilities and triggers countered (Stifle) are not cards, so they have no move: match the
             // remaining "removed from the stack" texts to the objects below by name.
             for (text in step.removedFromStack) {
+                // each entry reads like "Counterspell [s2]"; the regex removes the bracketed id to get the bare name
                 val name = text.replace(Regex("""\s?\[[\w#-]+]"""), "").trim()
                 if (second.any { it is Effect.Countered && it.name == name }) continue
                 val i = rest.indices.firstOrNull { it !in usedStack && rest[it].name == name }
@@ -134,6 +141,7 @@ data class StepAnimation(val beats: List<List<Effect>>, val entering: Map<String
                 val z = ZoneRef.parse(c.to)
                 if (z.zone == "battlefield" && c.id != null) third += Effect.Enters(c.id, c.name, z.player ?: "A", token = true)
             }
+            // sorted so the order of effects (and the tests) never depends on hash order
             for ((p, d) in step.changes.life.toSortedMap()) if (d != 0) second += Effect.Life(p, d)
 
             // Damage and counters on permanents that stayed: compare the two boards.
@@ -156,6 +164,7 @@ data class StepAnimation(val beats: List<List<Effect>>, val entering: Map<String
                 pb.battlefield.filter { it.id !in old }
             }.filterValues { it.isNotEmpty() }
 
+            // empty beats are dropped, so the view never waits for a beat with nothing in it
             return StepAnimation(listOf(listOf<Effect>(resolve), second, third).filter { it.isNotEmpty() }, entering)
         }
 

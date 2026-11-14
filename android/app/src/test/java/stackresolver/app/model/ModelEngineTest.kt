@@ -1,5 +1,10 @@
 package stackresolver.app.model
 
+// Tests of the app's model against the real engine: Situation to scenario JSON to Forge to result to the steps
+// the user steps through (Resolution), answering questions, problems that point at an item, editing rules, and
+// a round trip of every golden scenario through the editor. Plain JVM tests (TestNG), run with
+// `./gradlew :app:testDebugUnitTest`.
+
 import com.google.gson.JsonParser
 import org.testng.Assert.assertEquals
 import org.testng.Assert.assertFalse
@@ -17,13 +22,16 @@ import java.io.File
  * against the real engine. Needs `-Dforge.res=<forge/forge-gui/res>` (set by the Gradle build).
  */
 class ModelEngineTest {
+    // the engine, called in this JVM instead of on the app's engine thread
     private val engine: Engine = { Resolver.run(it) }
 
+    // runs once before the tests: loads Forge's card database
     @BeforeClass
     fun loadForge() {
         ForgeBootstrap.initializeFromSystemProperty(true)
     }
 
+    // builds a stack item directly (without the search sheet) with the given fields; `push` puts it on top
     private fun Situation.put(card: String, kind: String = "spell", index: Int = 0, controller: String = "A",
                               targets: List<List<String>> = emptyList(), modes: List<Int> = emptyList(),
                               x: Int? = null, kicker: Int = 0): Situation =
@@ -156,6 +164,7 @@ class ModelEngineTest {
     @Test
     fun goldenScenariosSurviveTheEditor() {
         // every golden scenario read into the editor and written back runs to the same status
+        // the working folder of the tests depends on how they are started (Gradle, an IDE): try the likely places for scenarios/
         val dir = listOf("scenarios", "../scenarios", "../../scenarios").map { File(it) }.first { it.isDirectory }
         var editable = 0
         for (f in dir.listFiles()!!.filter { it.name.endsWith(".json") && !it.name.endsWith(".result.json") }.sorted()) {
@@ -179,6 +188,7 @@ class ModelEngineTest {
             // and the export reads back to the same situation
             assertEquals(ScenarioJson.parse(ScenarioJson.pretty(ScenarioJson.export(s))).copy(raw = null), s.copy(raw = null), f.name)
         }
+        // a guard: if the editor stopped understanding most golden scenarios, this would not go unnoticed
         assertTrue(editable >= 15, "editable golden scenarios: $editable")
     }
 

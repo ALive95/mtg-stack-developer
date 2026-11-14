@@ -1,5 +1,10 @@
 package stackresolver.app.model
 
+// Tests of model/Editing.kt: the stack items the search sheet creates (controller, targets, modes) and the
+// editing helpers, each checked by running the result through the real Forge engine. These are plain JVM tests
+// (TestNG), run with `./gradlew :app:testDebugUnitTest`; no phone or emulator is involved. The build passes the
+// location of Forge's card files as the system property `forge.res`.
+
 import org.testng.Assert.assertEquals
 import org.testng.Assert.assertTrue
 import org.testng.annotations.BeforeClass
@@ -10,13 +15,16 @@ import stackresolver.core.Resolver
 
 /** What happens when cards are picked from the search: defaults that resolve without further input. */
 class EditingTest {
+    // Runs scenarios in this same JVM (an `Engine` is just a function from scenario JSON to result JSON).
     private val engine: Engine = { Resolver.run(it) }
 
+    // TestNG runs a @BeforeClass method once before the first test of the class: it loads the card database (a few seconds).
     @BeforeClass
     fun loadForge() {
         ForgeBootstrap.initializeFromSystemProperty(true)
     }
 
+    // (an extension function on Situation, so tests read `Situation().add("Lightning Bolt")`)
     /** Adds a card's option the way the search sheet does. */
     private fun Situation.add(card: String, pick: (CardCatalog.StackOption) -> Boolean = { it.kind() == "spell" }): Situation {
         val info = CardCatalog.info(card)!!
@@ -24,9 +32,11 @@ class EditingTest {
         return push { uid -> Editing.newItem(uid, info, option, stack, board) }
     }
 
+    // Each `@Test` function is one test; `assertEquals(actual, expected)` fails it when they differ (TestNG's order: actual first).
     @Test
     fun boltThenCounterspellGoesBackAndForth() {
         val s = Situation().add("Lightning Bolt").add("Counterspell")
+        // destructuring: the stack is top first, so the first element is the Counterspell
         val (cs, bolt) = s.stack
         assertEquals(bolt.controller, "A")
         assertEquals(bolt.targets, listOf(listOf("B")))

@@ -1,5 +1,11 @@
 package stackresolver.app.model
 
+// The engine's result JSON (stack-result/1) as Kotlin data classes, so the screens never touch JSON.
+// Each `parse` function reads one JSON object defensively: a missing field gets a default instead of
+// crashing, because a result can legitimately lack fields (a failed run has no steps, for example).
+// Used by: Resolution (steps and questions), AppViewModel (status, problems) and the ui/ screens.
+// Field meanings are in docs/scenario-format.md, section "result".
+
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
@@ -23,6 +29,7 @@ data class RunResult(
     val log: List<String>,
     val json: JsonObject,
 ) {
+    /** The run finished: every stack object resolved. */
     val resolved: Boolean get() = status == "resolved"
 
     /** Stopped at a decision during resolution: answer it and run again. */
@@ -32,6 +39,7 @@ data class RunResult(
     val failed: Boolean get() = !resolved && !asks
 
     companion object {
+        /** Reads result text; throws if it is not JSON at all. */
         fun parse(text: String): RunResult = parse(JsonParser.parseString(text).asJsonObject)
 
         fun parse(o: JsonObject): RunResult = RunResult(
@@ -59,9 +67,11 @@ data class RunResult(
     }
 }
 
+/** One validation message of the engine: `path` points into the scenario JSON (`actions[2].targets`). */
 data class Problem(val path: String, val message: String) {
     /** The stack action this problem is about (index in the scenario's actions), or -1. */
     val actionIndex: Int
+        // a regular expression with a capture group: group 1 is the number between the brackets
         get() = Regex("""^actions\[(\d+)]""").find(path)?.groupValues?.get(1)?.toInt() ?: -1
 
     /** The paid-cost kind the engine wants named ("sacrifice" for `actions[0].costs.sacrifice`), or null. */
@@ -90,6 +100,11 @@ data class StackObject(
     }
 }
 
+/**
+ * A decision the engine could not make by itself (status `needs_input`): order triggers, a "you may",
+ * choose a card. `options` are the possible answers; `order` means "put these in order"; `min`/`max`
+ * bound how many may be picked; `default` is what Forge's AI would choose.
+ */
 data class Question(
     val index: Int,
     val player: String,
@@ -123,6 +138,10 @@ data class Question(
     }
 }
 
+/**
+ * One resolution: the stack object `name` (from `source`) resolved, or fizzled (outcome other than
+ * "resolved"), what it `changes`, the stack and (if asked for) the board after it.
+ */
 data class Step(
     val number: Int,
     val resolvedText: String,
@@ -134,6 +153,7 @@ data class Step(
     val changes: Changes,
     val board: Board?,
 ) {
+    /** The object did not do its effect (its targets were illegal, or it was countered). */
     val fizzled: Boolean get() = outcome != "resolved"
 
     companion object {
@@ -156,6 +176,7 @@ data class Changes(val life: Map<String, Int>, val moved: List<Moved>, val creat
     data class Moved(val id: String?, val name: String, val count: Int, val from: String, val to: String)
     data class Created(val id: String?, val name: String, val to: String)
 
+    /** Nothing happened (no life change, no card moved, nothing created). */
     val isEmpty: Boolean get() = life.isEmpty() && moved.isEmpty() && created.isEmpty()
 
     companion object {
@@ -175,6 +196,7 @@ data class Changes(val life: Map<String, Int>, val moved: List<Moved>, val creat
 
 /** The board at one moment: per player life, permanents and the other zones. */
 data class Board(val players: Map<String, PlayerBoard>) {
+    /** The life total of a player, or `null` if the board has no such player. */
     fun life(p: String): Int? = players[p]?.life
 
     companion object {
@@ -185,6 +207,7 @@ data class Board(val players: Map<String, PlayerBoard>) {
     }
 }
 
+/** One player's side of a [Board]: life, poison, permanents and the contents of the other zones. */
 data class PlayerBoard(
     val life: Int,
     val poison: Int,
@@ -209,6 +232,7 @@ data class PlayerBoard(
     }
 }
 
+/** A permanent on the battlefield as the engine reports it (tokens included; `attachedTo` for auras and equipment). */
 data class Permanent(
     val id: String,
     val name: String,
@@ -237,6 +261,8 @@ data class Permanent(
     }
 }
 
+// Three small extension functions on Gson types (guide chapter 01): `str` reads a field as text without failing on null,
+// `arr` returns an empty array for a missing field, `objOrNull` is a safe cast. `internal` = visible inside this module only.
 internal fun JsonObject.str(key: String): String? = get(key)?.takeIf { !it.isJsonNull }?.let { if (it.isJsonPrimitive) it.asString else it.toString() }
 
 internal fun JsonObject.arr(key: String): JsonArray = get(key)?.takeIf { it.isJsonArray }?.asJsonArray ?: JsonArray()

@@ -17,10 +17,10 @@ not, so search for the name if a line is off.
 | 01 | [`01-tools-and-languages.md`](01-tools-and-languages.md) | The JVM, Java versus Kotlin (a crash course in exactly the features this code uses), Gradle, the Forge submodule and the overlay, building and testing | written |
 | 02 | [`02-forge.md`](02-forge.md) | The Forge concepts the engine code uses (game, player, card, zones, spell ability, stack, triggers, replacement effects, state-based actions, player controller, events) and how `ForgeBootstrap` starts Forge without a GUI | written |
 | 03 | [`03-resolver-core.md`](03-resolver-core.md) | The pipeline scenario JSON to result JSON, class by class, with scenario 01 (Young Pyromancer, Lightning Bolt, Counterspell) traced through all of it; the card catalog; golden tests; the command line | written |
-| 04 | `04-android-and-compose.md` | Android basics: activity and manifest, composable functions, state and recomposition, `remember`, the view model, coroutines and dispatchers, the engine thread | (to be written) |
-| 05 | `05-the-app.md` | The app: `model/`, `AppViewModel`, `EngineHost`, each screen and sheet, and a trace of "tap Resolve" from the button to the engine and back | (to be written) |
-| 06 | `06-new-features.md` | Life counter, table animation, photo import, as built | (to be written) |
-| 07 | `07-recipes.md` | How to: add a golden scenario, add a sheet, add a field to the scenario format end to end, upgrade Forge, make a release build | (to be written) |
+| 04 | [`04-android-and-compose.md`](04-android-and-compose.md) | Android basics: activity and manifest, composable functions, state and recomposition, `remember`, the view model, coroutines and dispatchers, the engine thread | written |
+| 05 | [`05-the-app.md`](05-the-app.md) | The app: `model/`, `AppViewModel`, `EngineHost`, each screen and sheet, and a trace of "tap Resolve" from the button to the engine and back | written |
+| 06 | [`06-new-features.md`](06-new-features.md) | Life counter (seats, rotation, link with the stack), table animation (effects, beats, positions), swipe to remove with Undo, photo import (a prototype, still being tuned) | written |
+| 07 | [`07-recipes.md`](07-recipes.md) | How to: add a golden scenario, add a sheet, add a field to the scenario format end to end, upgrade Forge, make a release build or test APK, test on a device with `scripts/device.sh` | written |
 
 Other documents that complement the guide (they are shorter and more specific):
 
@@ -73,9 +73,11 @@ stack app/
 ├── scenarios/                 golden scenarios NN-name.json and their approved NN-name.result.json
 ├── android/app/               the Android app (Kotlin, Jetpack Compose)
 │   └── src/main/java/stackresolver/app/
-│       ├── model/             plain Kotlin: Situation, StackItem, ScenarioJson, RunResult, Resolution, Editing
+│       ├── model/             plain Kotlin: Situation, StackItem, ScenarioJson, RunResult, Resolution, Editing,
+│       │                      LifeGame (life counter), StepAnimation (table effects), PhotoCards (photo matching)
 │       ├── engine/            EngineHost: runs the engine on its own thread
-│       ├── ui/                the screens and sheets (composables)
+│       ├── ui/                the screens and sheets (composables); LifeScreen; table/TableView; PhotoImport
+│       ├── photo/             the Android half of the photo import (camera, decode, text reader)
 │       ├── images/            card images from Scryfall
 │       ├── AppViewModel.kt    the app's state
 │       └── MainActivity.kt    the Android entry point
@@ -177,5 +179,60 @@ the rules and does nothing. Forge reports it as `GameEventSpellResolved` with `h
 **Record (Java), data class (Kotlin).** A class whose job is to hold values. Both give you
 construction, accessors, equality and printing for free. Chapter 01.
 
-**Composable, recomposition, view model, coroutine.** Android and Kotlin terms used by the app.
-Explained from scratch in chapter 04; listed here so you know they are not engine terms.
+**Activity.** Android's name for one window of an app, with a life cycle. The system may destroy
+and recreate it at any time (rotation, dark mode), so the app keeps its state in a view model.
+`MainActivity`. Chapter 04.
+
+**Manifest.** `AndroidManifest.xml`: the app's declaration to Android (permissions, the activity,
+which files it can open). Chapter 04.
+
+**Intent.** An Android message ("share this text", "open this file"). How a scenario reaches the app
+from another app. Chapter 04.
+
+**Composable.** A Kotlin function marked `@Composable` that describes part of the screen for the
+current state. Chapter 04.
+
+**State, recomposition.** A value held in `mutableStateOf(...)` is *state*: when it changes, Compose
+calls again (*recomposes*) exactly the composables that read it. This is how every screen stays
+in step with the data. Chapter 04.
+
+**`remember`.** Keeps a value across recomposition for as long as a composable is on screen; lost
+when the activity is recreated (use the view model for anything that matters). Chapter 04.
+
+**Modifier.** A chain of instructions (size, padding, background, click, gesture, animation layer)
+attached to a composable. Order matters. Chapter 04.
+
+**View model.** A class Android keeps alive across rotations. Ours, `AppViewModel`, holds all of the
+app's state and every action the screens can take. Chapters 04 and 05.
+
+**Coroutine, dispatcher.** A coroutine is a function that can pause without blocking its thread;
+a dispatcher says which thread runs it (`Main`, `IO`, our own engine thread). Chapter 04.
+
+**Situation.** What the user has entered: the stack (top first), the board, life, whose turn. An
+immutable data class; the app turns it into a scenario to run. `model/Model.kt`. Chapter 05.
+
+**Resolution.** The state of one run as the user steps through it: the result, and how many steps
+are on screen. `model/Resolution.kt`. Chapter 05.
+
+**Sheet.** A panel that slides up over the main screen (item, question, problems, summary).
+`ui/Sheets.kt`. Chapter 05.
+
+**Seat.** One player's place at the life counter: a grid cell and how far the panel is turned so
+the player reads it upright (`Seat`, `LifeGame.seatLayout`). Chapter 06.
+
+**Stack link.** Which two seats of the life counter are the resolver's players A and B
+(`StackLink`). Chapter 06.
+
+**Effect, beat.** For the table animation, an *effect* is one visual thing a step did (a card
+flies to a graveyard, a creature explodes, life counts down); a *beat* is a group of effects that
+play together. A step has up to three beats: the resolving object, what it did to other things,
+what appeared. `model/StepAnimation.kt`. Chapter 06.
+
+**Undo offer.** After removing a card from the stack, the whole earlier situation is kept for six
+seconds so Undo can restore it (`UndoOffer`). Chapter 06.
+
+**OCR, `TextReader`.** Optical character recognition: reading text from a photo. In the photo
+import it sits behind the `TextReader` interface (ML Kit today). Chapter 06.
+
+**Confidence.** How sure the photo import is of a card name: sure, likely or unsure
+(`Confidence`); only the first two are ticked by default. Chapter 06.
