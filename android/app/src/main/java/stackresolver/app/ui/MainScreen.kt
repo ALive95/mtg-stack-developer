@@ -1,10 +1,14 @@
 package stackresolver.app.ui
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,6 +49,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,11 +73,14 @@ import androidx.compose.ui.zIndex
 import stackresolver.app.AppViewModel
 import stackresolver.app.MainView
 import stackresolver.app.SearchTarget
+import stackresolver.app.UndoOffer
 import stackresolver.app.engine.EngineHost
 import stackresolver.app.model.StackObject
 import stackresolver.app.model.Step
 import stackresolver.app.model.lifeDelta
 import stackresolver.core.CardCatalog.CardInfo
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val PEEK = 58.dp
@@ -113,7 +121,9 @@ fun MainScreen(vm: AppViewModel, menu: MenuActions) {
             BottomBar(vm)
         }
         Sheets(vm)
-        vm.message?.let { Toast(it) { vm.message = null } }
+        val undo = vm.undo
+        if (undo != null) UndoBar(undo, onUndo = vm::undoRemove, onTimeout = { vm.dropUndo(undo) })
+        else vm.message?.let { Toast(it) { vm.message = null } }
     }
 }
 
@@ -250,6 +260,7 @@ private fun StackArea(vm: AppViewModel) {
         draggable = true,
         onTap = { i -> vm.selected = s.stack[i].uid },
         onMove = { from, to -> vm.move(s.stack[from].uid, to) },
+        onSwipeAway = { i -> vm.remove(s.stack[i].uid) },
     )
 }
 
@@ -299,9 +310,11 @@ private fun EmptyState(title: String, text: String) {
 
 /**
  * The stack as overlapping cards: the bottom object at the top of the screen, the top object (it
- * resolves next) fully visible just above the search bar. Long-press and drag to reorder.
+ * resolves next) fully visible just above the search bar. Long-press and drag to reorder; swipe a
+ * card sideways to remove it (only when [onSwipeAway] is given, i.e. while editing).
  *
  * @param items top first
+ * @param onSwipeAway called with the index (top first) of a card swiped off the screen
  */
 @Composable
 fun VisualStack(
@@ -310,8 +323,10 @@ fun VisualStack(
     draggable: Boolean,
     onTap: (Int) -> Unit,
     onMove: (from: Int, to: Int) -> Unit,
+    onSwipeAway: ((Int) -> Unit)? = null,
 ) {
     val vis = items.asReversed()
+    val scope = rememberCoroutineScope()
     val n = vis.size
     val peekPx = with(LocalDensity.current) { PEEK.toPx() }
     var dragKey by remember { mutableStateOf<String?>(null) }
@@ -329,6 +344,12 @@ fun VisualStack(
                     val dragging = dragKey == item.key
                     val y by animateDpAsState(shift + TOP_PAD + PEEK * i, label = "stack-y")
                     val topIndex = n - 1 - i
+                    // Sideways offset while the card is swiped (pixels). Remembered per card (inside key()),
+                    // so a card that comes back with Undo starts again at 0.
+                    val swipeX = remember { Animatable(0f) }
+                    var cardWidth by remember { mutableFloatStateOf(0f) }
+                    // The card fades as it is swiped: 1 at rest, down to 0.2 at a full card width.
+                    val swipeAlpha = { if (cardWidth <= 0f) 1f else (1f - abs(swipeX.value) / cardWidth).coerceIn(0.2f, 1f) }
                     StackCard(
                         item, infoOf(item.card), isTop = i == n - 1,
                         modifier = Modifier
@@ -341,8 +362,36 @@ fun VisualStack(
                                     scaleX = 1.04f
                                     scaleY = 1.04f
                                 }
+                                translationX = swipeX.value
+                                alpha = swipeAlpha()
                             }
                             .shadow(if (dragging) 24.dp else 8.dp, RoundedCornerShape(14.dp))
+                            // Swipe to remove. A horizontal drag starts only once the finger has moved
+                            // sideways past the touch slop, so vertical scrolling and the long-press drag
+                            // (which needs the finger to stay still first) keep working.
+                            .pointerInput(item.key, onSwipeAway != null) {
+                                if (onSwipeAway == null) return@pointerInput
+                                val w = size.width.toFloat()
+                                cardWidth = w
+                                detectHorizontalDragGestures(
+                                    onHorizontalDrag = { change, dx ->
+                                        change.consume()
+                                        scope.launch { swipeX.snapTo(swipeX.value + dx) }
+                                    },
+                                    onDragEnd = {
+                                        scope.launch {
+                                            if (abs(swipeX.value) > 0.35f * w) {
+                                                // past ~35% of the width: fly off on that side, then remove
+                                                swipeX.animateTo(if (swipeX.value > 0) 1.3f * w else -1.3f * w, tween(160))
+                                                onSwipeAway(topIndex)
+                                            } else {
+                                                swipeX.animateTo(0f, spring(dampingRatio = 0.6f))
+                                            }
+                                        }
+                                    },
+                                    onDragCancel = { scope.launch { swipeX.animateTo(0f, spring()) } },
+                                )
+                            }
                             .pointerInput(item.key, i, n, draggable) {
                                 if (!draggable) return@pointerInput
                                 detectDragGesturesAfterLongPress(
@@ -368,7 +417,11 @@ fun VisualStack(
                         item.controller,
                         modifier = Modifier.align(Alignment.TopCenter).offset(x = -(CARD_WIDTH / 2) + 4.dp, y = y - 8.dp)
                             .zIndex(if (dragging) 1001f else i + 0.5f)
-                            .graphicsLayer { if (dragging) translationY = dragDy },
+                            .graphicsLayer {
+                                if (dragging) translationY = dragDy
+                                translationX = swipeX.value
+                                alpha = swipeAlpha()
+                            },
                     )
                 }
             }
@@ -615,6 +668,31 @@ fun SecondaryButton(label: String, modifier: Modifier = Modifier, onClick: () ->
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = Palette.Text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+    }
+}
+
+/** "Removed Lightning Bolt · Undo" for about 6 seconds above the bottom bar. */
+@Composable
+private fun UndoBar(offer: UndoOffer, onUndo: () -> Unit, onTimeout: () -> Unit) {
+    // keyed on the offer's id: a second removal restarts the 6 seconds
+    androidx.compose.runtime.LaunchedEffect(offer.id) {
+        kotlinx.coroutines.delay(6000)
+        onTimeout()
+    }
+    Box(Modifier.fillMaxSize().padding(bottom = 96.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(androidx.compose.ui.graphics.Color(0xFF2B3240))
+                .padding(start = 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(offer.text, Modifier.weight(1f).padding(vertical = 14.dp), color = Palette.Text, fontSize = 14.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                "Undo",
+                Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onUndo).padding(horizontal = 14.dp, vertical = 12.dp),
+                color = Palette.Accent, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            )
+        }
     }
 }
 

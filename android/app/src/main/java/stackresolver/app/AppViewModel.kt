@@ -38,6 +38,13 @@ sealed interface SearchTarget {
     data class Board(val player: String, val zone: String = "battlefield") : SearchTarget
 }
 
+/**
+ * An edit that can be taken back for a few seconds ("Removed Lightning Bolt · Undo").
+ * [before] is the whole situation before the edit, so Undo also brings back the targets that pointed
+ * at a removed item. [id] tells two offers with the same text apart (each one restarts the timer).
+ */
+data class UndoOffer(val text: String, val before: Situation, val id: Long = System.nanoTime())
+
 /** A saved or built-in scenario, for the lists. */
 data class ScenarioEntry(val title: String, val description: String, val source: String, val json: String)
 
@@ -87,6 +94,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var busy by mutableStateOf(false)
         private set
     var message by mutableStateOf<String?>(null)
+
+    /** The last removal, which the user can still undo; cleared by any other edit. */
+    var undo by mutableStateOf<UndoOffer?>(null)
+        private set
 
     /** Card info by card name; `null` value = no such card. */
     val infos = mutableStateMapOf<String, CardInfo?>()
@@ -197,6 +208,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun edit(change: (Situation) -> Situation) {
         if (resolving) backToEditing()
+        // Undo restores a whole earlier situation: after any other edit that would throw the edit away.
+        undo = null
         setSituation(change(situation))
     }
 
@@ -282,9 +295,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun move(uid: Long, toIndex: Int) = edit { it.move(uid, toIndex) }
 
+    /**
+     * Removes an item from the stack (swiped away, or "Remove" in its sheet). Targets that pointed at
+     * it are cleared ([Situation.remove]); [undoRemove] brings back the item and those targets.
+     */
     fun remove(uid: Long) {
+        val item = situation.item(uid) ?: return
+        val before = situation
         selected = null
         edit { it.remove(uid) }
+        undo = UndoOffer("Removed ${item.face ?: item.card}", before)
+    }
+
+    /** Takes back the last removal (the whole situation as it was just before it). */
+    fun undoRemove() {
+        val u = undo ?: return
+        edit { u.before }
+    }
+
+    /** The undo offer timed out. */
+    fun dropUndo(offer: UndoOffer) {
+        if (undo?.id == offer.id) undo = null
     }
 
     // ---- editing the board ----------------------------------------------------------------------------
