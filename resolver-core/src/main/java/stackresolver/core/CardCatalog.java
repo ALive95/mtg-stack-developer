@@ -199,6 +199,376 @@ public final class CardCatalog {
         return new ArrayList<>(out);
     }
 
+    // ---- matching text read from a photo --------------------------------------------------------------------
+
+    /**
+     * One card a piece of OCR text may stand for.
+     *
+     * @param name     the card's proper name (what the app adds to the board)
+     * @param matched  the name that was actually matched: the card's name, or one face of it ("Stomp" for Bonecrusher Giant)
+     * @param distance edit distance between the normalized text and {@code matched} (0 for an exact match)
+     * @param exact    whether the normalized text equals the normalized name (or face name) letter for letter
+     * @param gap      how far this card is ahead of every other different card, in edits: 0 means a tie with another card,
+     *                 negative means another card is closer; 99 when there is no other candidate
+     */
+    public record TitleMatch(String name, String matched, int distance, boolean exact, int gap) {
+        /** True when the text matched a face name rather than the card's own name (split, adventure, double-faced cards). */
+        public boolean faceOnly() {
+            return !Names.normalize(name).equals(Names.normalize(matched));
+        }
+    }
+
+    /** Words that start a type line ("Legendary Creature — Elf") or are one on their own ("Instant"). */
+    private static final Set<String> TYPE_WORDS = Set.of("legendary", "basic", "snow", "world", "tribal", "kindred", "artifact",
+            "creature", "enchantment", "instant", "sorcery", "land", "planeswalker", "battle", "token");
+    /** Real card names have at most about 8 words; longer lines are rules text. */
+    private static final int MAX_TITLE_WORDS = 9;
+    /** Typo matching is only tried on lines of up to this many words: rules text has more, and fuzzy matching is the slow part. */
+    private static final int MAX_FUZZY_WORDS = 6;
+    private static final java.util.regex.Pattern WHITESPACE = java.util.regex.Pattern.compile("\\s+");
+    private static final java.util.regex.Pattern MANA_TOKEN = java.util.regex.Pattern.compile("[0-9wubrgxc]{1,3}");
+    private static final int MAX_TITLE_CHARS = 45;
+    /** How many different cards {@link #matchTitle(String)} returns at most. */
+    private static final int MAX_MATCHES = 5;
+    /** Normalized name → every lookup key with that name, built on first use from the search index. */
+    private static volatile Map<String, List<String>> exactIndex;
+
+    /** Candidate cards for a line of text read from a photo; see {@link #matchTitle(String, boolean)}. */
+    public static List<TitleMatch> matchTitle(final String ocrText) {
+        return matchTitle(ocrText, false);
+    }
+
+    /**
+     * Candidate cards for a line of text read from a photo of a card (its title), best first; empty when
+     * the text does not look like a title or nothing is close enough.
+     *
+     * <p>The rules, all about text and none about Magic: the text and the names are normalized (case,
+     * accents, punctuation); an exact full-title match wins; otherwise names within one edit per six
+     * characters of the text are candidates (a text of five characters or fewer, and names shorter than
+     * six, must match exactly, because one edit turns one short card into another); ties in distance
+     * prefer the longer name. Lines that look like a type line ("Legendary Creature — Elf") or like rules
+     * text (many words, very long) are dropped. A mana cost glued on the end by the reader ("Lightning
+     * Bolt R") is stripped when the full text matches nothing. A face name ("Stomp", "Ice") gives its
+     * whole card. Each card appears once, with its best distance. Call it on the engine thread: it may
+     * load card scripts.
+     *
+     * @param exactOnly only exact full-title matches (cheap; used to look for a title inside a longer line)
+     */
+    public static List<TitleMatch> matchTitle(final String ocrText, final boolean exactOnly) {
+        final String raw = ocrText == null ? "" : ocrText.trim();
+        if (!looksLikeTitleShape(raw)) {
+            return List.of();
+        }
+        // Forge writes the ligature as "Ae" ("Aether Vial"); normalize() would keep it as one letter
+        final String q = Names.normalize(raw.replace("Æ", "Ae").replace("æ", "ae"));
+        if (looksLikeTypeLine(raw, q)) {
+            return List.of();
+        }
+        final List<String> variants = titleVariants(q);
+        // exact matches first, on the full text and then without a trailing mana cost; a fuzzy hit on the full
+        // text ("lightning bolt r" is 2 edits from "lightning bolt") must not hide an exact one without the cost
+        for (final String variant : variants) {
+            final List<TitleMatch> found = matchNormalized(variant, true);
+            if (!found.isEmpty()) {
+                return found;
+            }
+        }
+        if (!exactOnly) {
+            for (final String variant : variants) {
+                final List<TitleMatch> found = matchNormalized(variant, false);
+                if (!found.isEmpty()) {
+                    return found;
+                }
+            }
+        }
+        return List.of();
+    }
+
+    /**
+     * Whether a line read from a photo could be a card title at all, judged by its shape only (capital start, not a
+     * sentence, not a type line, not too long). Cheap: use it to skip lines before asking the engine to match them.
+     */
+    public static boolean mayBeTitle(final String ocrText) {
+        final String raw = ocrText == null ? "" : ocrText.trim();
+        if (!looksLikeTitleShape(raw) || raw.length() > MAX_TITLE_CHARS) {
+            return false;
+        }
+        final String q = Names.normalize(raw);
+        return q.length() >= 3 && !looksLikeTypeLine(raw, q) && q.split(" ").length <= MAX_TITLE_WORDS;
+    }
+
+    /**
+     * Cheap shape test before any matching: a card title starts with a capital letter or a digit
+     * ("glory." from flavour text does not), does not end with a full stop, comma or colon (a sentence
+     * does), and is not just a dash. Leading one- or two-letter lowercase junk ("o Counterspell", a symbol
+     * the reader took for a letter) is skipped before looking at the first real word.
+     */
+    private static boolean looksLikeTitleShape(final String raw) {
+        if (raw.isEmpty()) {
+            return false;
+        }
+        final char last = raw.charAt(raw.length() - 1);
+        if (last == '.' || last == ',' || last == ';' || last == ':') {
+            return false;
+        }
+        for (final String token : WHITESPACE.split(raw)) {
+            int i = 0;
+            while (i < token.length() && !Character.isLetterOrDigit(token.charAt(i))) {
+                i++; // leading quote, bullet or dash
+            }
+            if (i == token.length()) {
+                continue; // a token with no letters at all ("-", "|"): ignore it
+            }
+            final char c = token.charAt(i);
+            final int alnum = (int) token.chars().filter(Character::isLetterOrDigit).count();
+            if (alnum <= 2 && Character.isLowerCase(c)) {
+                continue; // junk before the title
+            }
+            return Character.isUpperCase(c) || Character.isDigit(c);
+        }
+        return false;
+    }
+
+    /**
+     * The text itself, then without 1 or 2 trailing tokens that look like mana symbols ("1", "2r", "ub"), then
+     * each of those without a leading token of one or two characters (reader junk before the title).
+     */
+    private static List<String> titleVariants(final String q) {
+        final List<String> out = new ArrayList<>();
+        out.add(q);
+        String cur = q;
+        for (int i = 0; i < 2; i++) {
+            final int sp = cur.lastIndexOf(' ');
+            if (sp < 0 || !MANA_TOKEN.matcher(cur.substring(sp + 1)).matches()) {
+                break;
+            }
+            cur = cur.substring(0, sp);
+            out.add(cur);
+        }
+        for (final String v : new ArrayList<>(out)) {
+            final int sp = v.indexOf(' ');
+            if (sp > 0 && sp <= 2) {
+                out.add(v.substring(sp + 1));
+            }
+        }
+        return out;
+    }
+
+    /** Any dash a reader may produce for the one in "Creature (em dash) Elf": em, en, minus, figure dash, hyphen, tilde. */
+    private static boolean isDash(final char c) {
+        return c == '—' || c == '–' || c == '−' || c == '‒' || c == '-' || c == '~';
+    }
+
+    /**
+     * Type lines and bare type words are not titles: "Instant", "Basic Land", "Legendary Creature",
+     * "Artifact Creature", "Snow Land" (two type words in a row at the start), a type word followed by a
+     * dash anywhere ("Creature - Elf Druid"), or a line that starts with a dash ("- Forest").
+     */
+    private static boolean looksLikeTypeLine(final String raw, final String q) {
+        if (q.isEmpty()) {
+            return false;
+        }
+        final String trimmed = raw.trim();
+        if (!trimmed.isEmpty() && isDash(trimmed.charAt(0))) {
+            return true;
+        }
+        final String[] words = q.split(" ");
+        boolean allType = true;
+        for (final String w : words) {
+            allType &= TYPE_WORDS.contains(w);
+        }
+        boolean dash = false;
+        for (int i = 0; i < raw.length(); i++) {
+            // a hyphen inside a word ("Will-o'-the-Wisp") is not a type line's dash; one with a space beside it is
+            final boolean spaced = (i > 0 && raw.charAt(i - 1) == ' ') || (i + 1 < raw.length() && raw.charAt(i + 1) == ' ');
+            dash |= isDash(raw.charAt(i)) && (raw.charAt(i) != '-' || spaced);
+        }
+        final boolean twoTypeWords = words.length >= 2 && TYPE_WORDS.contains(words[0]) && TYPE_WORDS.contains(words[1]);
+        return allType || twoTypeWords || (TYPE_WORDS.contains(words[0]) && dash);
+    }
+
+    /**
+     * Whether a piece of text read from a photo looks like (the left part of) a type line: a whole type line,
+     * or text ending in a dash after a type word. The reader sometimes cuts "Basic Land - Forest" in two, and
+     * the right part ("Forest") must then not be taken for a title.
+     */
+    public static boolean isTypeLineFragment(final String ocrText) {
+        final String raw = ocrText == null ? "" : ocrText.trim();
+        if (raw.isEmpty()) {
+            return false;
+        }
+        final String q = Names.normalize(raw);
+        if (q.isEmpty()) {
+            return isDash(raw.charAt(raw.length() - 1)); // just a dash
+        }
+        if (looksLikeTypeLine(raw, q)) {
+            return true;
+        }
+        // "Basic Land -" and "Legendary -" end with a dash; the last word before it is a type word
+        return isDash(raw.charAt(raw.length() - 1)) && TYPE_WORDS.contains(q.substring(q.lastIndexOf(' ') + 1));
+    }
+
+    /** The matching proper, on already normalized text. */
+    private static List<TitleMatch> matchNormalized(final String q, final boolean exactOnly) {
+        if (q.length() < 3 || q.chars().filter(Character::isLetter).count() < 3) {
+            return List.of();
+        }
+        // per card: smallest distance and the name (card or face) that gave it
+        final Map<String, Integer> bestDistance = new LinkedHashMap<>();
+        final Map<String, String> bestMatched = new LinkedHashMap<>();
+        final List<String> exactKeys = exactIndex().get(q);
+        if (exactKeys != null) {
+            for (final String key : exactKeys) {
+                addCandidate(bestDistance, bestMatched, key, 0);
+            }
+        }
+        if (bestDistance.isEmpty() && !exactOnly) {
+            // not an exact title: rules text is long, titles are not
+            if (q.length() > MAX_TITLE_CHARS || q.split(" ").length > MAX_FUZZY_WORDS) {
+                return List.of();
+            }
+            final int maxEdits = q.length() / 6; // integer division: 0 for 5 characters or fewer
+            if (maxEdits > 0) {
+                final byte[] qh = histogram(q);
+                final List<Fuzzy>[] buckets = fuzzyIndex();
+                // only names whose length is within maxEdits of the text's can be that close
+                for (int len = Math.max(6, q.length() - maxEdits); len <= Math.min(buckets.length - 1, q.length() + maxEdits); len++) {
+                    for (final Fuzzy f : buckets[len]) {
+                        if (histogramGap(qh, f.hist()) > 2 * maxEdits) {
+                            continue; // a cheap lower bound on the edit distance rules this name out
+                        }
+                        final int d = Names.distanceAtMost(q, f.norm(), maxEdits);
+                        if (d <= maxEdits) {
+                            addCandidate(bestDistance, bestMatched, f.key(), d);
+                        }
+                    }
+                }
+            }
+        }
+        final List<String> names = new ArrayList<>(bestDistance.keySet());
+        // closest first; among equals the longer name (more specific), then alphabetical for a stable order
+        names.sort((a, b) -> {
+            final int c = Integer.compare(bestDistance.get(a), bestDistance.get(b));
+            if (c != 0) {
+                return c;
+            }
+            final int len = Integer.compare(Names.normalize(b).length(), Names.normalize(a).length());
+            return len != 0 ? len : a.compareTo(b);
+        });
+        final List<TitleMatch> out = new ArrayList<>();
+        for (final String name : names) {
+            if (out.size() >= MAX_MATCHES) {
+                break;
+            }
+            final int d = bestDistance.get(name);
+            int bestOther = Integer.MAX_VALUE;
+            for (final String other : names) {
+                if (!other.equals(name)) {
+                    bestOther = Math.min(bestOther, bestDistance.get(other));
+                }
+            }
+            out.add(new TitleMatch(name, bestMatched.get(name), d, d == 0, bestOther == Integer.MAX_VALUE ? 99 : bestOther - d));
+        }
+        return out;
+    }
+
+    /** Records a lookup key as a candidate for its card, keeping the smallest distance seen for that card. */
+    private static void addCandidate(final Map<String, Integer> distance, final Map<String, String> matched, final String key, final int d) {
+        final String name = displayName(key);
+        if (name == null) {
+            return;
+        }
+        final Integer old = distance.get(name);
+        if (old == null || d < old) {
+            distance.put(name, d);
+            matched.put(name, key.replace('_', ' '));
+        }
+    }
+
+    /** A name for fuzzy matching: normalized text, lookup key, and how often each letter occurs (for a quick bound). */
+    private record Fuzzy(String norm, String key, byte[] hist) {
+    }
+
+    /** Names of 6 or more characters, bucketed by length (the array index is the length), built on first use. */
+    private static volatile List<Fuzzy>[] fuzzyBuckets;
+
+    @SuppressWarnings("unchecked")
+    private static List<Fuzzy>[] fuzzyIndex() {
+        List<Fuzzy>[] b = fuzzyBuckets;
+        if (b == null) {
+            synchronized (CardCatalog.class) {
+                b = fuzzyBuckets;
+                if (b == null) {
+                    final List<Fuzzy>[] built = new List[MAX_TITLE_CHARS + 8];
+                    for (int i = 0; i < built.length; i++) {
+                        built[i] = new ArrayList<>();
+                    }
+                    for (final String[] e : index()) {
+                        if (e[0].length() >= 6 && e[0].length() < built.length) {
+                            built[e[0].length()].add(new Fuzzy(e[0], e[1], histogram(e[0])));
+                        }
+                    }
+                    b = built;
+                    fuzzyBuckets = b;
+                }
+            }
+        }
+        return b;
+    }
+
+    /** Counts of a-z (slots 0-25), digits (26) and anything else (27) in normalized text. */
+    private static byte[] histogram(final String s) {
+        final byte[] h = new byte[28];
+        for (int i = 0; i < s.length(); i++) {
+            final char c = s.charAt(i);
+            final int slot = c >= 'a' && c <= 'z' ? c - 'a' : Character.isDigit(c) ? 26 : 27;
+            if (h[slot] < 127) {
+                h[slot]++;
+            }
+        }
+        return h;
+    }
+
+    /**
+     * Sum of the differences of letter counts. One edit changes this by at most 2, so the edit distance
+     * is at least half of it: names whose gap exceeds twice the allowed edits cannot match.
+     */
+    private static int histogramGap(final byte[] a, final byte[] b) {
+        int sum = 0;
+        for (int i = 0; i < a.length; i++) {
+            sum += Math.abs(a[i] - b[i]);
+        }
+        return sum;
+    }
+
+    /**
+     * Whether the card can be on the battlefield (not an instant or sorcery), judged from its printed
+     * type only; cheap (no game is built), unlike {@link #info}. False when there is no such card.
+     */
+    public static boolean isPermanent(final String cardName) {
+        final PaperCard pc = CardLookup.find(cardName);
+        return pc != null && pc.getRules().getType().isPermanent();
+    }
+
+    /** Normalized name → lookup keys, built once from {@link #index()}. */
+    private static Map<String, List<String>> exactIndex() {
+        Map<String, List<String>> m = exactIndex;
+        if (m == null) {
+            synchronized (CardCatalog.class) {
+                m = exactIndex;
+                if (m == null) {
+                    final Map<String, List<String>> built = new java.util.HashMap<>();
+                    for (final String[] e : index()) {
+                        built.computeIfAbsent(e[0], k -> new ArrayList<>(1)).add(e[1]);
+                    }
+                    m = built;
+                    exactIndex = m;
+                }
+            }
+        }
+        return m;
+    }
+
     /** Normalized name → lookup key, built once from the card name index. */
     private static List<String[]> index() {
         // Double-checked locking: the unsynchronized first test keeps the common case fast, the synchronized block makes sure only one thread builds the index.

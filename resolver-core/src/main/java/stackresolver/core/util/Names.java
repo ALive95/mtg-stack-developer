@@ -17,6 +17,9 @@ import java.util.Locale;
 
 /** Small text helpers: normalized comparison and "did you mean" suggestions. */
 public final class Names {
+    /** Combining accents, as a compiled pattern: normalize() runs thousands of times per photo and must not recompile it. */
+    private static final java.util.regex.Pattern MARKS = java.util.regex.Pattern.compile("\\p{M}");
+
     /** Static helpers only; not meant to be instantiated. */
     private Names() {
     }
@@ -24,7 +27,7 @@ public final class Names {
     /** Lower case, accents stripped, apostrophes dropped, other punctuation and spaces collapsed to one space. */
     public static String normalize(final String s) {
         // NFD splits "é" into "e" + a combining accent; \p{M} (any combining mark) then removes the accent.
-        final String noAccents = Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        final String noAccents = MARKS.matcher(Normalizer.normalize(s, Normalizer.Form.NFD)).replaceAll("");
         final StringBuilder b = new StringBuilder();
         boolean space = false;
         // Apostrophes vanish ("Kolaghan's" matches "Kolaghans"); other punctuation counts as a space.
@@ -62,6 +65,39 @@ public final class Names {
             System.arraycopy(cur, 0, prev, 0, cur.length);
         }
         return prev[b.length()];
+    }
+
+    /**
+     * Like {@link #distance} but gives up early: returns the exact distance if it is at most {@code max}, and
+     * {@code max + 1} otherwise. Much faster when most pairs are far apart (matching one text against every
+     * card name), because it stops as soon as no alignment can stay within {@code max} edits.
+     */
+    public static int distanceAtMost(final String a, final String b, final int max) {
+        if (Math.abs(a.length() - b.length()) > max) {
+            return max + 1;
+        }
+        int[] prev = new int[b.length() + 1];
+        int[] cur = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) {
+            prev[j] = j;
+        }
+        for (int i = 1; i <= a.length(); i++) {
+            cur[0] = i;
+            int rowMin = cur[0];
+            for (int j = 1; j <= b.length(); j++) {
+                final int cost = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
+                cur[j] = Math.min(Math.min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost);
+                rowMin = Math.min(rowMin, cur[j]);
+            }
+            // every later row is at least as large as the smallest value of this one
+            if (rowMin > max) {
+                return max + 1;
+            }
+            final int[] t = prev;
+            prev = cur;
+            cur = t;
+        }
+        return Math.min(prev[b.length()], max + 1);
     }
 
     /**
