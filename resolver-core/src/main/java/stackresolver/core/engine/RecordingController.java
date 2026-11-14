@@ -512,8 +512,8 @@ public class RecordingController extends PlayerControllerAi {
             return r;
         }
         final String where = destinationZone == ZoneType.Library ? "library (the first ends on top)" : "graveyard";
-        return new CardCollection(order("order cards0 going to the " + destinationZone.name().toLowerCase(), source,
-                "Order the cards0 going to the " + where, list(cards0), list(r), log::describe));
+        return new CardCollection(order("order cards going to the " + destinationZone.name().toLowerCase(), source,
+                "Order the cards going to the " + where, list(cards0), list(r), log::describe));
     }
 
     // Several replacement effects apply to the same event: the affected player picks which goes first (rule 616.1).

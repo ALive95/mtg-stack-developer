@@ -156,7 +156,7 @@ public final class ScenarioLoader {
         if (spec.card() != null) {
             paper = CardLookup.find(spec.card());
             if (paper == null) {
-                problems.add(new ScenarioException.Problem(spec.path() + (spec.path().endsWith("]") ? "" : ""),
+                problems.add(new ScenarioException.Problem(spec.path(),
                         CardLookup.notFound(spec.card()).message()));
                 return;
             }
