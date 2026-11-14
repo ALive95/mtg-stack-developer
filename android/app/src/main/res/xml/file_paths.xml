@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files the app may hand to other apps by content:// address (androidx FileProvider): only the
+     cache/photos/ folder, where the camera app writes the photo taken for "From a photo". -->
+<paths>
+    <cache-path name="photos" path="photos/" />
+</paths>

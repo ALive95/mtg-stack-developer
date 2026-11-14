@@ -17,6 +17,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +39,10 @@ import stackresolver.app.model.PlayerBoard
  */
 @Composable
 fun BoardView(vm: AppViewModel) {
+    // Which player's "From a photo" button opened the photo import (null: closed). rememberSaveable: it survives
+    // the app being recreated while the camera app is in front.
+    var photoFor by rememberSaveable { mutableStateOf<String?>(null) }
+    photoFor?.let { p -> PhotoImportDialog(vm, p) { photoFor = null } }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -56,7 +64,7 @@ fun BoardView(vm: AppViewModel) {
             Text("This imported scenario's board is shown once you press Resolve.", color = Palette.Muted, fontSize = 13.sp)
             return@Column
         }
-        for (p in listOf("A", "B")) EditablePlayer(vm, p)
+        for (p in listOf("A", "B")) EditablePlayer(vm, p) { photoFor = p }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Whose turn", color = Palette.Muted, fontSize = 13.sp)
             for (p in listOf("A", "B")) {
@@ -90,7 +98,7 @@ private fun PlayerSection(p: String, right: String, content: @Composable () -> U
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EditablePlayer(vm: AppViewModel, p: String) {
+private fun EditablePlayer(vm: AppViewModel, p: String, onPhoto: () -> Unit) {
     val s = vm.situation
     val life = s.life[p] ?: 20
     PlayerSection(p, "") {
@@ -113,6 +121,7 @@ private fun EditablePlayer(vm: AppViewModel, p: String) {
                 }
             }
             PermanentChip("+ Add a permanent", token = false, dashed = true) { vm.searchFor(SearchTarget.Board(p)) }
+            PermanentChip("From a photo", token = false, dashed = true, onClick = onPhoto)
         }
         // known cards in the other zones: targets in a graveyard (Deathrite Shaman), cards to discard, ...
         for (zone in listOf("hand", "graveyard", "exile")) {

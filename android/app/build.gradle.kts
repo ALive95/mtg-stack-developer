@@ -39,6 +39,10 @@ android {
         // local builds keep a fixed, lower code (installing one over a CI build needs an uninstall first).
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 2
         versionName = "0.2.0-dev+$gitCommit"
+        // Test builds carry the native libraries of two ABIs only: real phones are arm64-v8a, the emulator is
+        // x86_64. ML Kit's text recognition ships ~11 MB of native code per ABI, so four ABIs added ~44 MB. A Play
+        // App Bundle is split per ABI by Google Play anyway (each phone downloads one), so this is for test APKs.
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 
     signingConfigs {
@@ -120,6 +124,10 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    // On-device text recognition for "From a photo" (bundled model, works offline). Closed source: see the
+    // licence note in docs/workplan-2026-11-14.md, item 5. It sits behind photo/TextReader, so it can be swapped.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 
     testImplementation("org.testng:testng:7.10.2")
 }

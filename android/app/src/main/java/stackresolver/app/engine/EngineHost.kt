@@ -65,6 +65,9 @@ object EngineHost {
     /** Runs a scenario from the engine thread itself (for [stackresolver.app.model.Resolution]). */
     fun runBlockingOnEngineThread(scenario: JsonObject): JsonObject = Resolver.run(scenario)
 
+    /** Runs [block] on the engine thread: for code that calls into Forge (e.g. the photo import's name matching). */
+    suspend fun <T> onEngineThread(block: () -> T): T = withContext(dispatcher) { block() }
+
     suspend fun search(query: String, max: Int = 30): List<String> =
         withContext(dispatcher) { CardCatalog.search(query, max) }
 
