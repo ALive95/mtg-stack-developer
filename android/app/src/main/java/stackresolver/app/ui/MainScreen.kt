@@ -95,6 +95,7 @@ data class MenuActions(
     val onImport: () -> Unit,
     val onReport: () -> Unit,
     val onAbout: () -> Unit,
+    val onLife: () -> Unit,
 )
 
 @Composable
@@ -167,6 +168,7 @@ private fun Header(vm: AppViewModel, menu: MenuActions) {
                 val item = @Composable { label: String, action: () -> Unit ->
                     DropdownMenuItem(text = { Text(label) }, onClick = { open = false; action() })
                 }
+                item("Life counter", menu.onLife)
                 item("Resolve all", vm::resolveAll)
                 item("New stack", menu.onNew)
                 item("Examples", menu.onExamples)

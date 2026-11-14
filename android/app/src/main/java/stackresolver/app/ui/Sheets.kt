@@ -402,6 +402,8 @@ private fun SummarySheet(vm: AppViewModel) {
             for (m in ch.moved) Line("${m.name}: ${m.from} → ${m.to}", 0)
             if (ch.isEmpty) Text("Nothing changed on the board.", color = Palette.TextSoft, fontSize = 13.sp)
         }
+        // Opened from the life counter: write the life changes back to the two players' panels.
+        if (vm.canApplyToLife) AccentButton("Apply to life counter", Modifier.fillMaxWidth()) { vm.applyToLife() }
         SectionLabel("Steps")
         res.steps.forEach { s ->
             Text("${s.number}. ${cleanEngineText(s.resolvedText)}" + if (s.fizzled) " (countered on resolution)" else "", fontSize = 13.sp, color = Palette.TextSoft)

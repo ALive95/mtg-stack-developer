@@ -17,6 +17,9 @@ import kotlinx.coroutines.withContext
 import stackresolver.app.engine.EngineHost
 import stackresolver.app.images.CardImages
 import stackresolver.app.model.Editing
+import stackresolver.app.model.LifeGame
+import stackresolver.app.model.StackLink
+import stackresolver.app.model.lifeDelta
 import stackresolver.app.model.Problem
 import stackresolver.app.model.Resolution
 import stackresolver.app.model.RunResult
@@ -30,7 +33,8 @@ import java.io.File
 
 enum class MainView { STACK, BOARD }
 
-enum class Screen { MAIN, EXAMPLES, SAVED, ABOUT, ENGINE_CHECK }
+/** The app's screens. LIFE (the life counter) is the home screen; MAIN is the stack resolver. */
+enum class Screen { LIFE, MAIN, EXAMPLES, SAVED, ABOUT, ENGINE_CHECK }
 
 /** Where a card picked in the search goes: on the stack, or onto a player's battlefield. */
 sealed interface SearchTarget {
@@ -68,7 +72,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var showSummary by mutableStateOf(false)
 
     var view by mutableStateOf(MainView.STACK)
-    var screen by mutableStateOf(Screen.MAIN)
+    var screen by mutableStateOf(Screen.LIFE)
 
     var query by mutableStateOf("")
         private set
@@ -111,10 +115,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.Main) { message = "Something went wrong: ${e.message ?: e.javaClass.simpleName}" }
     }
     private val currentFile = File(app.filesDir, "current.json")
+    private val lifeFile = File(app.filesDir, "life.json")
+
+    /** The life counter (home screen). */
+    var life by mutableStateOf(LifeGame())
+        private set
+
+    /** The resolution whose life changes were last applied to the counter: "Apply" works once per run. */
+    private var lifeAppliedTo by mutableStateOf<Resolution?>(null)
     val savedDir = File(app.filesDir, "saved").apply { mkdirs() }
 
     init {
         CardImages.init(app)
+        // the life counter from last time
+        viewModelScope.launch(safe) {
+            val text = withContext(Dispatchers.IO) { lifeFile.takeIf { it.isFile }?.readText() }
+            if (text != null) {
+                try {
+                    life = LifeGame.fromJson(text)
+                } catch (e: Exception) {
+                    Log.w("StackResolver", "could not restore the life counter", e)
+                }
+            }
+        }
         viewModelScope.launch(safe) {
             EngineHost.start(app) { s -> viewModelScope.launch(Dispatchers.Main + safe) { engine = s } }
         }
@@ -326,6 +349,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         view = MainView.BOARD
     }
 
+    /**
+     * Puts several cards onto a player's battlefield in one edit (the photo import): each gets its own
+     * board id, so two copies of a card stay two permanents, and they are saved together.
+     */
+    fun addBoardCards(cards: List<String>, player: String, tapped: Set<Int> = emptySet()) {
+        if (cards.isEmpty()) return
+        edit { s ->
+            cards.foldIndexed(s) { i, acc, card ->
+                val next = acc.addBoardCard(card, player)
+                if (i in tapped) next.updateBoard(next.board.last().id) { it.copy(tapped = true) } else next
+            }
+        }
+        view = MainView.BOARD
+        message = "Added ${cards.size} card${if (cards.size > 1) "s" else ""} to player $player's battlefield"
+    }
+
     fun setLife(player: String, life: Int) = edit { it.withLife(player, life.coerceIn(-99, 999)) }
 
     fun setActivePlayer(player: String) = edit { it.copy(activePlayer = player) }
@@ -455,6 +494,79 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun problemsOf(item: StackItem): List<Problem> = failure?.problems?.filter { itemOf(it)?.uid == item.uid } ?: emptyList()
+
+    // ---- life counter ---------------------------------------------------------------------------------
+
+    /** +1 / −1 (or ±10 while held) on a seat; saved when the running total is committed. */
+    fun lifeAdjust(seat: Int, delta: Int) {
+        life = life.adjust(seat, delta)
+    }
+
+    /** The running total of a seat goes into the history (the screen calls this ~2 s after the last tap). */
+    fun lifeCommit(seat: Int) {
+        life = life.commit(seat)
+        persistLife()
+    }
+
+    fun lifeNewGame() {
+        life = life.newGame()
+        persistLife()
+    }
+
+    /** Number of players and starting life; starts a new game. */
+    fun lifeSetup(count: Int, startingLife: Int) {
+        life = life.setup(count, startingLife)
+        persistLife()
+    }
+
+    fun lifeRename(seat: Int, name: String) {
+        life = life.rename(seat, name)
+        persistLife()
+    }
+
+    /**
+     * Opens the stack resolver for two seats of the counter: [link] says which seat is player A and
+     * which is B. Their life totals go into the situation (only if they differ, since changing the
+     * situation ends a resolution that is being looked at).
+     */
+    fun openStack(link: StackLink) {
+        life = life.commitAll().copy(link = link)
+        persistLife()
+        val lives = life.lifeFor(link)
+        if (lives.any { (p, v) -> situation.life[p] != v }) {
+            edit { s -> lives.entries.fold(s) { acc, (p, v) -> acc.withLife(p, v) } }
+        }
+        screen = Screen.MAIN
+    }
+
+    /** The finished resolution changed life totals that can still be written back to the counter. */
+    val canApplyToLife: Boolean
+        get() {
+            val r = resolution ?: return false
+            return r.done && life.link != null && r !== lifeAppliedTo && (r.lifeDelta("A") != 0 || r.lifeDelta("B") != 0)
+        }
+
+    /** "Apply to life counter": adds the stack's life changes to the linked seats, then shows the counter. */
+    fun applyToLife() {
+        val r = resolution ?: return
+        val link = life.link ?: return
+        life = life.applyStack(link, mapOf("A" to r.lifeDelta("A"), "B" to r.lifeDelta("B")))
+        lifeAppliedTo = r
+        persistLife()
+        showSummary = false
+        screen = Screen.LIFE
+    }
+
+    private fun persistLife() {
+        val text = life.commitAll().toJson()
+        viewModelScope.launch(Dispatchers.IO + safe) {
+            try {
+                lifeFile.writeText(text)
+            } catch (e: Exception) {
+                Log.w("StackResolver", "could not save the life counter", e)
+            }
+        }
+    }
 
     // ---- whole situations -----------------------------------------------------------------------------
 

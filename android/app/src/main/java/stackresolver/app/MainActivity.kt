@@ -19,6 +19,7 @@ import stackresolver.app.ui.AboutScreen
 import stackresolver.app.ui.EngineCheckScreen
 import stackresolver.app.ui.ExamplesScreen
 import stackresolver.app.ui.ImportDialog
+import stackresolver.app.ui.LifeScreen
 import stackresolver.app.ui.MainScreen
 import stackresolver.app.ui.MenuActions
 import stackresolver.app.ui.SaveDialog
@@ -96,13 +97,19 @@ private fun App(vm: AppViewModel) {
         onImport = { importing = true },
         onReport = { activity.share("Stack Resolver: wrong result?", vm.reportText()) },
         onAbout = { vm.screen = Screen.ABOUT },
+        onLife = { vm.screen = Screen.LIFE },
     )
-    BackHandler(enabled = vm.screen != Screen.MAIN) {
+    // Back: from the resolver's own pages to the resolver, from the resolver to the life counter (the
+    // home screen), and from the counter out of the app (no handler). Of several enabled handlers, the
+    // one composed last wins, so the more specific ones below take precedence.
+    BackHandler(enabled = vm.screen == Screen.MAIN) { vm.screen = Screen.LIFE }
+    BackHandler(enabled = vm.screen != Screen.MAIN && vm.screen != Screen.LIFE) {
         vm.screen = if (vm.screen == Screen.ENGINE_CHECK) Screen.ABOUT else Screen.MAIN
     }
     BackHandler(enabled = vm.screen == Screen.MAIN && (vm.query.isNotEmpty() || vm.searchTarget != SearchTarget.Stack)) { vm.clearSearch() }
     BackHandler(enabled = vm.screen == Screen.MAIN && vm.query.isEmpty() && vm.resolution != null) { vm.backToEditing() }
     when (vm.screen) {
+        Screen.LIFE -> LifeScreen(vm)
         Screen.MAIN -> MainScreen(vm, menu)
         Screen.EXAMPLES -> ExamplesScreen(vm)
         Screen.SAVED -> SavedScreen(vm, onSave = { saving = true })
