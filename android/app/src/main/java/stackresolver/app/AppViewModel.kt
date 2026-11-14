@@ -3,6 +3,7 @@ package stackresolver.app
 import android.app.Application
 import android.util.Log
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -31,7 +32,11 @@ import stackresolver.core.CardCatalog.StackOption
 import stackresolver.core.CardCatalog.TargetSpec
 import java.io.File
 
-enum class MainView { STACK, BOARD }
+/** What the resolver's main area shows: the stack, the board editor, or (while resolving) the animated table. */
+enum class MainView { STACK, BOARD, TABLE }
+
+/** How fast the table view plays a step: [factor] multiplies the animation times; OFF shows the result at once. */
+enum class AnimationSpeed(val label: String, val factor: Float) { NORMAL("normal", 1f), FAST("fast", 0.5f), OFF("off", 0f) }
 
 /** The app's screens. LIFE (the life counter) is the home screen; MAIN is the stack resolver. */
 enum class Screen { LIFE, MAIN, EXAMPLES, SAVED, ABOUT, ENGINE_CHECK }
@@ -120,6 +125,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The life counter (home screen). */
     var life by mutableStateOf(LifeGame())
         private set
+
+    /** Settings that survive restarts (animation speed). */
+    private val prefs = app.getSharedPreferences("settings", Application.MODE_PRIVATE)
+
+    /** Animation speed of the table view. */
+    var animationSpeed by mutableStateOf(
+        AnimationSpeed.entries.firstOrNull { it.name == prefs.getString("animationSpeed", null) } ?: AnimationSpeed.NORMAL,
+    )
+        private set
+
+    /** How many steps of the current resolution the table view has already played (it catches up with `shown`). */
+    var tableShown by mutableIntStateOf(0)
 
     /** The resolution whose life changes were last applied to the counter: "Apply" works once per run. */
     private var lifeAppliedTo by mutableStateOf<Resolution?>(null)
@@ -411,9 +428,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 showFailure = true
             } else {
                 stepCardClosed = false
+                tableShown = 0
+                // the table plays the steps, unless animations are off
+                if (animationSpeed != AnimationSpeed.OFF) view = MainView.TABLE
                 resolution = if (all) start.toEnd() else start.next()
             }
         }
+    }
+
+    /** Normal → fast → off → normal (the table view's "Speed" button); remembered. */
+    fun nextAnimationSpeed() {
+        animationSpeed = AnimationSpeed.entries[(animationSpeed.ordinal + 1) % AnimationSpeed.entries.size]
+        prefs.edit().putString("animationSpeed", animationSpeed.name).apply()
+    }
+
+    /** The names to show for players A and B on the table: the linked life counter players', or "Player A/B". */
+    fun tableNames(): Map<String, String> {
+        val link = life.link
+        fun name(p: String) = link?.let { life.players.getOrNull(it.seatOf(p))?.name } ?: "Player $p"
+        return mapOf("A" to name("A"), "B" to name("B"))
     }
 
     fun answer(values: List<String>) {
@@ -442,6 +475,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun backToEditing() {
         resolution = null
+        tableShown = 0
+        if (view == MainView.TABLE) view = MainView.STACK
         selectedObject = null
         showSummary = false
     }

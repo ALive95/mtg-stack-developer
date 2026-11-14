@@ -108,10 +108,12 @@ fun MainScreen(vm: AppViewModel, menu: MenuActions) {
                 when (vm.view) {
                     MainView.STACK -> StackArea(vm)
                     MainView.BOARD -> BoardView(vm)
+                    MainView.TABLE -> if (vm.resolution != null) stackresolver.app.ui.table.TableView(vm) else StackArea(vm)
                 }
                 val r = vm.resolution
                 val step = r?.lastStep
-                if (r != null && step != null && !vm.stepCardClosed && vm.query.isEmpty()) {
+                // the table shows the step itself, so no step card there
+                if (r != null && step != null && !vm.stepCardClosed && vm.query.isEmpty() && vm.view != MainView.TABLE) {
                     StepCard(vm, step, previous = if (r.shown >= 2) r.result.steps[r.shown - 2].stackAfter else r.result.stackBefore,
                         last = r.done, modifier = Modifier.align(Alignment.TopCenter))
                 }
@@ -159,9 +161,14 @@ private fun Header(vm: AppViewModel, menu: MenuActions) {
             }
         }
         Spacer(Modifier.weight(1f))
-        HeaderButton(if (vm.view == MainView.BOARD) "Stack" else "Board") {
-            vm.view = if (vm.view == MainView.BOARD) MainView.STACK else MainView.BOARD
+        // Editing: Stack <-> Board. Resolving: Table -> Stack -> Board -> Table. The label names the next view.
+        val next = when {
+            vm.resolution == null -> if (vm.view == MainView.BOARD) MainView.STACK else MainView.BOARD
+            vm.view == MainView.TABLE -> MainView.STACK
+            vm.view == MainView.STACK -> MainView.BOARD
+            else -> MainView.TABLE
         }
+        HeaderButton(next.name.lowercase().replaceFirstChar { it.uppercase() }) { vm.view = next }
         Box {
             IconButton(onClick = { open = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Menu", tint = Palette.Text) }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
