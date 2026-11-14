@@ -33,8 +33,9 @@ resolves it and reports what happened. Never hand-code a Magic rule in the app o
 ## Environment (Lorenzo's Windows PC)
 
 - Shell: Git Bash. Android SDK: `C:\Users\loryl\AppData\Local\Android\Sdk` (from `local.properties`).
-- JDK for Gradle: if `./gradlew` says JAVA_HOME is not set, use Android Studio's bundled one:
-  `export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"` (`scripts/device.sh` does this by itself).
+- JDK for Gradle: Gradle 8.14 runs on Java 17–24. Android Studio's bundled JDK is now Java 25 (too new);
+  Android Studio itself runs Gradle with JBR 21 (`.gradle/config.properties`). In a shell:
+  `export JAVA_HOME="/c/Users/loryl/.jdks/jbr-21.0.11"` (`scripts/device.sh` finds it by itself).
 - `git status` is slow because of the Forge submodule; `submodule.forge.ignore=all` is set locally.
 - Files are checked out with CRLF line endings; tools that compare hashes ignore line endings.
 

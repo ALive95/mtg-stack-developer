@@ -55,15 +55,40 @@ SDK=$(to_unix "$SDK")
 ADB="$SDK/platform-tools/adb"
 EMULATOR="$SDK/emulator/emulator"
 
+# Major Java version of a JDK folder (from its "release" file), e.g. 21; empty if unknown.
+jdk_major() {
+  [ -f "$1/release" ] || return 0
+  tr -d '\r' < "$1/release" | sed -n 's/^JAVA_VERSION="\([0-9]*\).*/\1/p'
+}
+
+# Gradle 8.14 runs on Java 17 to 24 (not 25), so a JDK is usable only in that range.
+jdk_ok() {
+  local m
+  { [ -x "$1/bin/java" ] || [ -x "$1/bin/java.exe" ]; } || return 1
+  m=$(jdk_major "$1")
+  [ -n "$m" ] && [ "$m" -ge 17 ] && [ "$m" -le 24 ]
+}
+
 ensure_java() {
-  if [ -n "${JAVA_HOME:-}" ] || command -v java >/dev/null; then return; fi
-  # Android Studio's bundled JDK (JetBrains Runtime)
-  for d in "/c/Program Files/Android/Android Studio/jbr" "${LOCALAPPDATA:-}/Programs/Android Studio/jbr" \
-           "/opt/android-studio/jbr" "/Applications/Android Studio.app/Contents/jbr/Contents/Home"; do
+  if [ -n "${JAVA_HOME:-}" ]; then return; fi
+  local d candidates=()
+  # 1. The JDK Android Studio uses for Gradle ("Gradle JDK" = GRADLE_LOCAL_JAVA_HOME), stored in
+  #    .gradle/config.properties as java.home=C\:\\Users\\...  (escaped like local.properties)
+  if [ -f .gradle/config.properties ]; then
+    d=$(tr -d '\r' < .gradle/config.properties | sed -n 's/^java\.home=//p' | sed 's/\\:/:/g; s/\\\\/\\/g')
+    [ -n "$d" ] && candidates+=("$d")
+  fi
+  # 2. JDKs downloaded by IntelliJ / Android Studio, then Android Studio's bundled JDK (JetBrains Runtime;
+  #    recent Android Studio versions bundle Java 25, too new for Gradle 8.14, so it is checked last).
+  for d in "${USERPROFILE:-$HOME}"/.jdks/*; do candidates+=("$d"); done
+  candidates+=("/c/Program Files/Android/Android Studio/jbr" "${LOCALAPPDATA:-}/Programs/Android Studio/jbr" \
+               "/opt/android-studio/jbr" "/Applications/Android Studio.app/Contents/jbr/Contents/Home")
+  for d in "${candidates[@]}"; do
     d=$(to_unix "$d")
-    if [ -x "$d/bin/java" ] || [ -x "$d/bin/java.exe" ]; then export JAVA_HOME="$d"; return; fi
+    if jdk_ok "$d"; then export JAVA_HOME="$d"; return; fi
   done
-  echo "No JDK found: set JAVA_HOME (Android Studio: File > Settings > Build Tools > Gradle > Gradle JDK shows its path)" >&2
+  if command -v java >/dev/null; then return; fi
+  echo "No JDK 17-24 found: set JAVA_HOME (Android Studio: File > Settings > Build Tools > Gradle > Gradle JDK shows its path)" >&2
   exit 1
 }
 
@@ -181,7 +206,11 @@ case "$cmd" in
   log)
     need_device
     pid=$(adb shell pidof "$APP_ID" | tr -d '\r' || true)
-    if [ -n "$pid" ]; then adb logcat -d --pid="$pid" | tail -n "${1:-200}"; else echo "(app not running)"; fi
+    # Drop the emulator's per-second frame statistics and the garbage collector's lines: they bury the rest.
+    if [ -n "$pid" ]; then
+      adb logcat -d --pid="$pid" | grep -v -E 'EGL_emulation: app_time_stats|concurrent copying GC freed' \
+        | tail -n "${1:-200}" || true
+    else echo "(app not running)"; fi
     echo "---- crash buffer ----"
     adb logcat -d -b crash | tail -n 60 ;;
 
