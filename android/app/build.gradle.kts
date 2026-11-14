@@ -5,6 +5,27 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// ---- Version and signing for test builds (docs/testing-on-phone.md) ---------------------------------
+
+// A setting from the environment (CI) or from ~/.gradle/gradle.properties (this PC); null if not set.
+fun setting(name: String): String? =
+    System.getenv(name)?.takeIf { it.isNotBlank() } ?: (findProperty(name) as String?)?.takeIf { it.isNotBlank() }
+
+// Short hash of the commit being built, shown in About so a tester's report says which build it was.
+// CI sets GITHUB_SHA; locally ask git (and fall back to "unknown" if git is not available).
+val gitCommit: String = System.getenv("GITHUB_SHA")?.take(7)
+    ?: runCatching {
+        providers.exec {
+            commandLine("git", "rev-parse", "--short=7", "HEAD")
+            isIgnoreExitValue = true
+        }.standardOutput.asText.get().trim()
+    }.getOrNull()?.takeIf { it.isNotEmpty() }
+    ?: "unknown"
+
+// The testing key: release builds signed with it can update each other on a phone whether they were
+// built on this PC or by GitHub Actions. Without it (a fresh checkout) release builds use the debug key.
+val testingKeystore: String? = setting("STACK_KEYSTORE")
+
 android {
     // Placeholder ids: the permanent applicationId is chosen before the first Play upload (plan, 2.1).
     namespace = "stackresolver.app"
@@ -14,17 +35,30 @@ android {
         applicationId = "stackresolver.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0-dev"
+        // CI passes VERSION_CODE (growing with every run) so each test build can update the previous one;
+        // local builds keep a fixed, lower code (installing one over a CI build needs an uninstall first).
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 2
+        versionName = "0.2.0-dev+$gitCommit"
+    }
+
+    signingConfigs {
+        if (testingKeystore != null) {
+            create("testing") {
+                storeFile = file(testingKeystore)
+                storePassword = setting("STACK_KEYSTORE_PASSWORD")
+                keyAlias = setting("STACK_KEY_ALIAS")
+                keyPassword = setting("STACK_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Until Phase 7: sign release builds with the local debug key so they install on the
-            // emulator and phones for testing (debuggable builds run ~15x slower). The real
-            // upload key and Play App Signing come with the Play release.
-            signingConfig = signingConfigs.getByName("debug")
+            // Until Phase 7: release builds are for testing (debuggable builds run ~15x slower). They are
+            // signed with the testing key when it is configured, otherwise with the local debug key.
+            // The real upload key and Play App Signing come with the Play release.
+            signingConfig = signingConfigs.findByName("testing") ?: signingConfigs.getByName("debug")
         }
     }
 

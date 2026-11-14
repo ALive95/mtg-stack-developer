@@ -1,0 +1,98 @@
+# Builds and tests the app on every push to main (and on demand), then publishes a test APK:
+#   - as a workflow artifact (Actions tab -> the run -> Artifacts), and
+#   - on the rolling pre-release "testing" (Releases page), which always holds the latest build,
+#     so a phone can install it from the browser or follow it with Obtainium.
+# The APK is signed with the testing key from the repository secrets, so each build updates the
+# previous one on a phone. See docs/testing-on-phone.md.
+name: Android test build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write # create/update the "testing" release and move its tag
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out (with the Forge submodule, latest commit only)
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+          # Forge's history is huge; GitHub serves the pinned submodule commit by its hash.
+          fetch-depth: 1
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Gradle (with dependency cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Signing key and version code
+        env:
+          STACK_KEYSTORE_BASE64: ${{ secrets.STACK_KEYSTORE_BASE64 }}
+        run: |
+          # Each run gets a higher versionCode than the last, so the phone accepts it as an update.
+          echo "VERSION_CODE=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_ENV"
+          if [ -n "$STACK_KEYSTORE_BASE64" ]; then
+            echo "$STACK_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/stack-testing.jks"
+            echo "STACK_KEYSTORE=$RUNNER_TEMP/stack-testing.jks" >> "$GITHUB_ENV"
+          else
+            # Without the secrets the APK is signed with a throwaway debug key: it installs, but it
+            # cannot update a previous build (uninstall first).
+            echo "::warning::STACK_KEYSTORE_BASE64 is not set: the APK is signed with a random debug key"
+          fi
+
+      - name: Test and build the release APK
+        env:
+          STACK_KEYSTORE_PASSWORD: ${{ secrets.STACK_KEYSTORE_PASSWORD }}
+          STACK_KEY_ALIAS: ${{ secrets.STACK_KEY_ALIAS }}
+          STACK_KEY_PASSWORD: ${{ secrets.STACK_KEY_PASSWORD }}
+        run: ./gradlew --stacktrace :resolver-core:test :app:testDebugUnitTest :app:assembleRelease
+
+      - name: Name the APK
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk out/stack-resolver-testing.apk
+
+      - name: Upload the APK as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: stack-resolver-testing-${{ github.run_number }}
+          path: out/stack-resolver-testing.apk
+
+      - name: Upload the test reports when something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-${{ github.run_number }}
+          path: |
+            resolver-core/build/reports/tests/
+            android/app/build/reports/tests/
+
+      - name: Publish on the rolling "testing" pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Test build ${GITHUB_RUN_NUMBER} from ${GITHUB_SHA::7} ($(date -u +%Y-%m-%d)). Not a release: for testing only."
+          if gh release view testing > /dev/null 2>&1; then
+            # Move the tag to the commit just built, then replace the APK.
+            git tag -f testing "$GITHUB_SHA"
+            git push -f origin refs/tags/testing
+            gh release edit testing --prerelease --notes "$notes"
+          else
+            gh release create testing --prerelease --target "$GITHUB_SHA" \
+              --title "Testing build (latest main)" --notes "$notes"
+          fi
+          gh release upload testing out/stack-resolver-testing.apk --clobber

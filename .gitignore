@@ -11,3 +11,7 @@ local.properties
 captures/
 *.apk
 *.aab
+
+# signing keys (the testing key lives outside the repository, see docs/testing-on-phone.md)
+*.jks
+*.keystore

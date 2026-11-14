@@ -10,6 +10,7 @@
 #   scripts/device.sh install [debug]         build + install the release build (default: the engine is ~15x
 #                                             faster than in debug) or the debug build, then start the app
 #   scripts/device.sh apk                     build the release APK for sideloading, print its path
+#   scripts/device.sh uninstall               remove the app (needed when the signing key changes)
 #   scripts/device.sh start | stop | clear    (re)start the app / force-stop it / wipe its data
 #   scripts/device.sh shot [name]             screenshot -> build/device/<name>.png (prints the path)
 #   scripts/device.sh burst [n] [name]        n screenshots in a row (for animations) -> build/device/<name>-<i>.png
@@ -145,9 +146,20 @@ case "$cmd" in
 
   install)
     ensure_java; need_device
-    if [ "${1:-}" = "debug" ]; then ./gradlew :app:installDebug; else ./gradlew :app:installRelease; fi
+    task=:app:installRelease; [ "${1:-}" = "debug" ] && task=:app:installDebug
+    # Keep Gradle's output visible, and remember it to recognise the two failures that need an uninstall.
+    if ! ./gradlew "$task" 2>&1 | tee "$OUT/install.log"; then :; fi
+    if grep -q -E 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|INSTALL_FAILED_VERSION_DOWNGRADE' "$OUT/install.log"; then
+      echo >&2
+      echo "The installed app was signed with another key, or has a higher versionCode (a CI build)." >&2
+      echo "Uninstall it first (this deletes its saved stacks): scripts/device.sh uninstall" >&2
+      exit 1
+    fi
+    grep -q 'BUILD SUCCESSFUL' "$OUT/install.log" || exit 1
     adb shell am start -S -W -n "$APP_ID/$ACTIVITY" > /dev/null
     echo "Installed and started" ;;
+
+  uninstall) need_device; adb uninstall "$APP_ID" ;;
 
   apk)
     ensure_java
